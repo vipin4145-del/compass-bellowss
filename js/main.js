@@ -766,21 +766,32 @@
     const w = state.world;
     const v = state.voyage;
 
-    // Render pulsing beacon rings & split-lane lines for primary (and dual Level 2) target ports
+    // Render pulsing beacon rings & split-lane lines coupled to their corresponding hearths
     const beaconList = [
-      { idx: v.targetPortIndex, primary: true },
-      { idx: v.dualTargetIndex, primary: false }
+      { idx: v.targetPortIndex, primary: true, hearthIdx: 0 },
+      { idx: v.dualTargetIndex, primary: false, hearthIdx: 1 }
     ].filter((b) => b.idx >= 0 && w.ports[b.idx]);
 
     const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
     for (const b of beaconList) {
       const tp = w.ports[b.idx];
+      const linkedHearth = v.hearths[b.hearthIdx];
+      const hRatio = linkedHearth
+        ? (linkedHearth.temp - linkedHearth.min) / (linkedHearth.max - linkedHearth.min)
+        : 0.5;
+      const laneColor = hRatio > 0.86
+        ? 'rgba(155, 48, 34, 0.72)'
+        : hRatio < 0.14
+          ? 'rgba(58, 96, 128, 0.72)'
+          : b.primary
+            ? 'rgba(215, 162, 52, 0.58)'
+            : 'rgba(71, 139, 134, 0.58)';
 
       // Split shipping lane guide line from flagship toward each active target
       if (state.level === 2) {
         ctx.save();
-        ctx.strokeStyle = b.primary ? 'rgba(215, 162, 52, 0.42)' : 'rgba(71, 109, 106, 0.42)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = laneColor;
+        ctx.lineWidth = 2.2;
         ctx.setLineDash([7, 7]);
         ctx.beginPath();
         ctx.moveTo(v.x, v.y);
