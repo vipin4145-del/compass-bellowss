@@ -75,7 +75,8 @@
   const forgeTempReadout = document.getElementById('forgeTempReadout');
   const hearthEls = [0, 1, 2].map((i) => ({
     card: document.querySelector(`.hearth-card[data-hearth="${i}"]`),
-    temp: document.getElementById(`hearthTemp${i}`)
+    temp: document.getElementById(`hearthTemp${i}`),
+    bar: document.getElementById(`hearthBar${i}`)
   }));
   const airflowStrengthEl = document.getElementById('airflowStrength');
   const cyclePhaseEl = document.getElementById('cyclePhase');
@@ -432,6 +433,10 @@
       if (isHot) hotCount++;
       if (!el || !el.card || !el.temp) continue;
       el.temp.textContent = `${Math.round(h.temp)}°C`;
+      if (el.bar) {
+        const pct = Math.round(clamp((h.temp - h.min) / (h.max - h.min), 0, 1) * 100);
+        el.bar.style.width = `${pct}%`;
+      }
       el.card.classList.toggle('is-ready', isReady);
       el.card.classList.toggle('is-hot', isHot);
       el.card.classList.toggle('is-aimed', i === aimedIdx);

@@ -987,6 +987,31 @@ body.is-lantern .forge-label {
   white-space: nowrap;
 }
 
+.hearth-bar-track {
+  width: 100%;
+  height: 4px;
+  margin: 2px 0 1px;
+  border-radius: 2px;
+  background: rgba(58, 38, 22, 0.2);
+  overflow: hidden;
+}
+
+.hearth-bar-fill {
+  width: 50%;
+  height: 100%;
+  border-radius: 2px;
+  background: #476d6a;
+  transition: width 0.08s linear, background 0.15s ease;
+}
+
+.hearth-card.is-hot .hearth-bar-fill {
+  background: #9b3022;
+}
+
+.hearth-card.is-aimed {
+  box-shadow: 0 0 0 1.5px rgba(215, 162, 52, 0.95);
+}
+
 .hearth-link {
   font-size: 9px;
   color: var(--brass-dark);
