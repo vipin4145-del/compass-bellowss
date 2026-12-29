@@ -52,6 +52,13 @@
   const btnPlay = document.getElementById('btnPlay');
   const btnMenuLevel2 = document.getElementById('btnMenuLevel2');
   const btnInstructions = document.getElementById('btnInstructions');
+  const btnSettings = document.getElementById('btnSettings');
+  const overlaySettings = document.getElementById('overlaySettings');
+  const btnSettingsBack = document.getElementById('btnSettingsBack');
+  const setLantern = document.getElementById('setLantern');
+  const setRhumb = document.getElementById('setRhumb');
+  const setSoundings = document.getElementById('setSoundings');
+  const setWinds = document.getElementById('setWinds');
   const btnInstPlay = document.getElementById('btnInstPlay');
   const btnInstBack = document.getElementById('btnInstBack');
   const btnResume = document.getElementById('btnResume');
@@ -505,6 +512,7 @@
     state.phase = nextPhase;
     overlayMenu.hidden = nextPhase !== 'menu';
     overlayInstructions.hidden = nextPhase !== 'instructions';
+    if (overlaySettings) overlaySettings.hidden = nextPhase !== 'settings';
     overlayPause.hidden = nextPhase !== 'paused';
     overlayWin.hidden = nextPhase !== 'win';
     overlayLose.hidden = nextPhase !== 'lose';
@@ -1322,6 +1330,31 @@
     });
   }
   btnInstructions.addEventListener('click', () => setPhase('instructions'));
+  if (btnSettings) btnSettings.addEventListener('click', () => setPhase('settings'));
+  if (btnSettingsBack) btnSettingsBack.addEventListener('click', () => setPhase('menu'));
+  if (setLantern) {
+    setLantern.addEventListener('change', () => setLanternMode(setLantern.checked));
+  }
+  if (setRhumb) {
+    setRhumb.addEventListener('change', () => {
+      state.showRhumb = setRhumb.checked;
+      chkRhumb.checked = setRhumb.checked;
+      rebakeStaticChart();
+    });
+  }
+  if (setSoundings) {
+    setSoundings.addEventListener('change', () => {
+      state.showSoundings = setSoundings.checked;
+      chkSoundings.checked = setSoundings.checked;
+      rebakeStaticChart();
+    });
+  }
+  if (setWinds) {
+    setWinds.addEventListener('change', () => {
+      state.showWinds = setWinds.checked;
+      chkWinds.checked = setWinds.checked;
+    });
+  }
   btnInstPlay.addEventListener('click', () => startVoyage(1));
   btnInstBack.addEventListener('click', () => setPhase('menu'));
   btnHudPause.addEventListener('click', () => setPhase('paused'));
