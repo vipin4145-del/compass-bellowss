@@ -58,6 +58,16 @@
   const btnLoseRetry = document.getElementById('btnLoseRetry');
   const btnLoseMenu = document.getElementById('btnLoseMenu');
 
+  // Azimuth-needle bellows control elements
+  const bellowsPanel = document.getElementById('bellowsPanel');
+  const azimuthDial = document.getElementById('azimuthDial');
+  const azimuthNeedle = document.getElementById('azimuthNeedle');
+  const azimuthReadout = document.getElementById('azimuthReadout');
+  const btnBellowsPump = document.getElementById('btnBellowsPump');
+  const bellowsVisual = document.getElementById('bellowsVisual');
+  const compressionFill = document.getElementById('compressionFill');
+  const compressionReadout = document.getElementById('compressionReadout');
+
   // Application state
   const state = {
     seed: 1747,
@@ -105,7 +115,10 @@
       portsVisited: 0,
       portsTarget: 3,
       visitedIndices: new Set(),
-      targetPortIndex: -1
+      targetPortIndex: -1,
+      compression: 0,      // 0..1 bellows compression feedback
+      isPumping: false,    // pointer hold on pump button
+      gustFlash: 0         // brief visual puff burst on release
     },
     hoveredFeature: null,
     elapsed: 0,
@@ -339,11 +352,26 @@
     return `${m}:${String(r).padStart(2, '0')}`;
   }
 
+  function updateBellowsHud() {
+    const v = state.voyage;
+    // Convert ship heading (-PI/2 = North 0°) to compass azimuth degrees
+    const deg = ((v.angle * 180) / Math.PI + 90 + 360) % 360;
+    const cardinal = SC.math.bearingToCardinal(deg);
+    azimuthNeedle.setAttribute('transform', `rotate(${deg.toFixed(1)} 50 50)`);
+    azimuthReadout.textContent = `${String(Math.round(deg)).padStart(3, '0')}° ${cardinal}`;
+
+    const pct = Math.round(clamp(v.compression, 0, 1) * 100);
+    bellowsVisual.style.setProperty('--squeeze', clamp(v.compression, 0, 1).toFixed(3));
+    compressionFill.style.width = `${pct}%`;
+    compressionReadout.textContent = `${pct}%`;
+  }
+
   function updateHud() {
     const v = state.voyage;
     hudPorts.textContent = `${v.portsVisited} / ${v.portsTarget}`;
     hudHull.textContent = `${v.hull} / ${v.maxHull}`;
     hudTime.textContent = formatClock(v.timeLeft);
+    updateBellowsHud();
   }
 
   function setPhase(nextPhase) {
@@ -353,7 +381,9 @@
     overlayPause.hidden = nextPhase !== 'paused';
     overlayWin.hidden = nextPhase !== 'win';
     overlayLose.hidden = nextPhase !== 'lose';
-    gameHud.hidden = nextPhase !== 'playing' && nextPhase !== 'paused';
+    const inGame = nextPhase === 'playing' || nextPhase === 'paused';
+    gameHud.hidden = !inGame;
+    bellowsPanel.hidden = !inGame;
 
     if (nextPhase === 'playing') {
       gameLoop.resume();
@@ -432,14 +462,24 @@
     if (turnLeft) v.angle -= turnRate * dt;
     if (turnRight) v.angle += turnRate * dt;
 
-    const maxSpeed = 168;
-    if (thrust) {
-      v.speed = Math.min(maxSpeed, v.speed + 220 * dt);
+    const maxSpeed = 176;
+    const compressing = thrust || v.isPumping;
+    if (compressing) {
+      v.compression = Math.min(1, v.compression + dt * 1.45);
+      v.speed = Math.min(maxSpeed, v.speed + (195 + v.compression * 115) * dt);
     } else if (brake) {
+      v.compression = Math.max(0, v.compression - dt * 2.4);
       v.speed = Math.max(-65, v.speed - 190 * dt);
     } else {
+      if (v.compression > 0.25) {
+        // Release puff gives a crisp wind gust burst along the azimuth needle
+        v.speed = Math.min(maxSpeed + 48, v.speed + v.compression * 55 * dt * 12);
+        v.gustFlash = Math.min(1, v.gustFlash + v.compression * 0.5);
+      }
+      v.compression = Math.max(0, v.compression - dt * 2.2);
       v.speed *= Math.pow(0.28, dt);
     }
+    if (v.gustFlash > 0) v.gustFlash = Math.max(0, v.gustFlash - dt * 2.8);
 
     const nextX = clamp(v.x + Math.cos(v.angle) * v.speed * dt, w.margin + 18, w.width - w.margin - 18);
     const nextY = clamp(v.y + Math.sin(v.angle) * v.speed * dt, w.margin + 18, w.height - w.margin - 18);
@@ -585,6 +625,19 @@
     ctx.beginPath();
     ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
     ctx.fill();
+
+    // Visible bellows wind-puff arcs when compressing or releasing a gust
+    const puffStrength = Math.max(v.compression * 0.65, v.gustFlash);
+    if (puffStrength > 0.08) {
+      ctx.strokeStyle = `rgba(244, 224, 172, ${(puffStrength * 0.8).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      for (let i = 0; i < 2; i++) {
+        const off = -22 - i * 9 - (1 - puffStrength) * 6;
+        ctx.beginPath();
+        ctx.arc(off, 0, 8 + i * 4, Math.PI * 0.68, Math.PI * 1.32);
+        ctx.stroke();
+      }
+    }
 
     ctx.restore();
   }
@@ -936,6 +989,44 @@
   btnWinMenu.addEventListener('click', () => setPhase('menu'));
   btnLoseRetry.addEventListener('click', startVoyage);
   btnLoseMenu.addEventListener('click', () => setPhase('menu'));
+
+  // Azimuth dial drag-to-aim
+  let dialing = false;
+  function aimAzimuthFromPointer(e) {
+    const rect = azimuthDial.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5 - 6;
+    const dx = e.clientX - cx;
+    const dy = e.clientY - cy;
+    if (Math.hypot(dx, dy) > 4) {
+      state.voyage.angle = Math.atan2(dy, dx);
+      updateBellowsHud();
+    }
+  }
+  azimuthDial.addEventListener('pointerdown', (e) => {
+    dialing = true;
+    azimuthDial.setPointerCapture(e.pointerId);
+    aimAzimuthFromPointer(e);
+  });
+  azimuthDial.addEventListener('pointermove', (e) => {
+    if (dialing) aimAzimuthFromPointer(e);
+  });
+  const endDial = () => { dialing = false; };
+  azimuthDial.addEventListener('pointerup', endDial);
+  azimuthDial.addEventListener('pointercancel', endDial);
+
+  // Hold-to-compress bellows pump button
+  const startPump = (e) => {
+    e.preventDefault();
+    state.voyage.isPumping = true;
+  };
+  const stopPump = () => {
+    state.voyage.isPumping = false;
+  };
+  btnBellowsPump.addEventListener('pointerdown', startPump);
+  btnBellowsPump.addEventListener('pointerup', stopPump);
+  btnBellowsPump.addEventListener('pointercancel', stopPump);
+  btnBellowsPump.addEventListener('pointerleave', stopPump);
 
   // Keyboard shortcuts & steering
   window.addEventListener('keydown', (e) => {

@@ -146,6 +146,44 @@
       <button type="button" class="btn hud-pause-btn" id="btnHudPause" title="Pause voyage (P / Esc)">Pause</button>
     </div>
 
+    <!-- Interactive Azimuth-Needle Bellows Control (visible during gameplay) -->
+    <section class="bellows-panel" id="bellowsPanel" hidden aria-label="Azimuth needle bellows controls">
+      <div class="azimuth-dial" id="azimuthDial" title="Drag to aim azimuth needle">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="44" class="dial-ring" />
+          <circle cx="50" cy="50" r="36" class="dial-inner" />
+          <text x="50" y="16" class="dial-cardinal">N</text>
+          <text x="86" y="53.5" class="dial-cardinal">E</text>
+          <text x="50" y="91" class="dial-cardinal">S</text>
+          <text x="14" y="53.5" class="dial-cardinal">W</text>
+          <g id="azimuthNeedle" transform="rotate(0 50 50)">
+            <polygon points="50,15 54,50 46,50" class="needle-north" />
+            <polygon points="50,82 53.5,50 46.5,50" class="needle-south" />
+            <circle cx="50" cy="50" r="5" class="needle-boss" />
+          </g>
+        </svg>
+        <div class="azimuth-readout" id="azimuthReadout">000° N</div>
+      </div>
+
+      <div class="bellows-control">
+        <button type="button" class="bellows-pump" id="btnBellowsPump" title="Hold to compress bellows (W / Up)">
+          <div class="bellows-visual" id="bellowsVisual">
+            <span class="bellows-board top"></span>
+            <span class="bellows-pleats"></span>
+            <span class="bellows-board bottom"></span>
+            <span class="bellows-nozzle"></span>
+          </div>
+          <span class="bellows-caption">Pump</span>
+        </button>
+        <div class="compression-meter" aria-label="Bellows compression">
+          <div class="compression-bar-track">
+            <div class="compression-bar-fill" id="compressionFill"></div>
+          </div>
+          <span class="compression-value" id="compressionReadout">0%</span>
+        </div>
+      </div>
+    </section>
+
     <!-- State Overlays: Menu / Instructions / Pause / Win / Lose -->
     <div class="overlay" id="overlayMenu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
       <div class="overlay-card">
