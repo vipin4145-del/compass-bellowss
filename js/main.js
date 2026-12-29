@@ -665,25 +665,33 @@
     const cooling = (v.forgeTemp - v.ambientTemp) * 0.24 * dt;
     v.forgeTemp = clamp(v.forgeTemp + heatGain - cooling, v.ambientTemp, maxForgeTemp);
 
-    // Ambient expansion / contraction thermal breathing cycle
+    // Ambient expansion / contraction thermal breathing cycle (stronger in Level 2)
+    const isLevel2 = state.level === 2;
     const heatNorm = clamp((v.forgeTemp - v.ambientTemp) / (maxForgeTemp - v.ambientTemp), 0, 1);
-    v.thermalPhase += dt * (1.2 + heatNorm * 2.4);
-    const breath = Math.sin(v.thermalPhase) * (0.04 + heatNorm * 0.14);
-    v.expansion = 1 + heatNorm * 0.18 + breath;
+    const cycleRate = (isLevel2 ? 2.2 : 1.5) + heatNorm * (isLevel2 ? 3.2 : 2.6);
+    v.thermalPhase += dt * cycleRate;
+    const cycleWave = Math.sin(v.thermalPhase);
+    const breath = cycleWave * (isLevel2 ? 0.12 + heatNorm * 0.18 : 0.06 + heatNorm * 0.14);
+    v.expansion = 1 + heatNorm * 0.2 + breath;
 
     // Linked hearths: directional needle alignment × bellows pressure, conduction,
-    // and automatic damper regulation that keeps every hearth within its safe target range.
+    // stronger expansion/contraction drift requiring continuous airflow adjustment,
+    // and safe-range clamping.
     const hs = v.hearths;
     const needleDeg = ((v.angle * 180) / Math.PI + 90 + 360) % 360;
-    const conductK = 0.44;
+    const conductK = isLevel2 ? 0.52 : 0.44;
+    const swingAmp = isLevel2 ? 125 : 65;
     const nextTemps = hs.map((h, i) => {
       const radDiff = ((needleDeg - h.bearingDeg) * Math.PI) / 180;
       const align = Math.max(0.12, Math.pow((Math.cos(radDiff) + 1) * 0.5, 1.35));
       const directedFlow = v.airflow * align * h.airflowFactor;
       const safeMid = (h.min + h.max) * 0.5;
-      let t = h.temp + directedFlow * 190 * dt;
-      // Gentle self-balancing drift toward the hearth's safe midpoint
-      t += (safeMid - h.temp) * 0.28 * dt;
+      const hearthCycle = Math.sin(v.thermalPhase + i * 1.15) * swingAmp;
+      let t = h.temp + directedFlow * 210 * dt;
+      // Continuous expansion/contraction drift pulls each hearth away from midpoint
+      t += hearthCycle * dt;
+      // Gentle self-balancing damper drift toward safe midpoint
+      t += (safeMid - h.temp) * (isLevel2 ? 0.18 : 0.24) * dt;
       if (i > 0) t += (hs[i - 1].temp - h.temp) * conductK * 0.35 * dt;
       if (i < hs.length - 1) t += (hs[i + 1].temp - h.temp) * conductK * 0.35 * dt;
       // Keep strictly within the hearth's safe operating range [min, max]
