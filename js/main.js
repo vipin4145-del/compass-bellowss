@@ -64,8 +64,8 @@
     isMeasuringDrag: false,
     lastPointer: null,
     measure: null, // { x1, y1, x2, y2 }
+    // Game loop state
     hoveredFeature: null,
-    lastFrameTime: 0,
     elapsed: 0,
     toastTimer: null,
     activePointers: new Map(),
@@ -290,13 +290,32 @@
     showToast(active ? 'Oil lantern lit' : 'Daylight restored');
   }
 
-  function renderFrame(timestamp) {
-    const dt = state.lastFrameTime
-      ? Math.min(0.05, (timestamp - state.lastFrameTime) / 1000)
-      : 0.016;
-    state.lastFrameTime = timestamp;
-    state.elapsed += dt;
-    const time = state.elapsed;
+  /**
+   * Advances simulation state using clamped delta-time (in seconds).
+   */
+  function update(dt, elapsed) {
+    state.elapsed = elapsed;
+    if (!state.world) return;
+
+    if (state.showShips) {
+      SC.elements.updateShips(state.world, dt);
+    }
+
+    // Keep hovered ship tooltip locked to the moving vessel
+    if (state.hoveredFeature && state.hoveredFeature.type === 'ship' && state.pointerWorld) {
+      const updated = hitTestFeature(state.pointerWorld.x, state.pointerWorld.y);
+      state.hoveredFeature = updated;
+      if (state.pointerScreen) {
+        updateTooltip(updated, state.pointerScreen.x, state.pointerScreen.y);
+      }
+    }
+  }
+
+  /**
+   * Renders the current sea-chart frame cleanly with no simulation mutations.
+   */
+  function render(_dt, elapsed) {
+    const time = elapsed;
 
     const W = state.viewW;
     const H = state.viewH;
@@ -376,7 +395,7 @@
 
     // Sailing vessels & wakes
     if (state.showShips) {
-      SC.elements.updateAndDrawShips(ctx, world, dt, time);
+      SC.elements.drawShips(ctx, world, time);
     }
 
     // Secondary Mini Compass Roses
@@ -425,8 +444,6 @@
       time,
       state.lanternMode
     );
-
-    requestAnimationFrame(renderFrame);
   }
 
   // ---------- Pointer & Touch Events ----------
@@ -611,6 +628,10 @@
     else if (key === 'escape') {
       setMeasureMode(false);
       state.measure = null;
+    } else if (e.code === 'Space') {
+      e.preventDefault();
+      const paused = gameLoop.togglePause();
+      showToast(paused ? 'Chart animation paused' : 'Chart animation resumed');
     }
   });
 
@@ -624,5 +645,10 @@
   // Boot!
   resize();
   buildChart(1747);
-  requestAnimationFrame(renderFrame);
+  const gameLoop = SC.createGameLoop({
+    update,
+    render,
+    maxDelta: 0.05
+  });
+  gameLoop.start();
 })(window);

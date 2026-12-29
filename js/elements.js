@@ -518,10 +518,10 @@
   }
 
   /**
-   * Advances and renders sailing vessels cruising along the trade routes.
+   * Advances sailing vessels along their trade routes using delta-time (dt).
    */
-  function updateAndDrawShips(ctx, world, dt, time) {
-    ctx.save();
+  function updateShips(world, dt) {
+    if (!world || !world.ships) return;
     for (const s of world.ships) {
       const r = world.routes[s.routeIndex];
       if (!r) continue;
@@ -540,12 +540,24 @@
       s.x = omt * omt * r.x1 + 2 * omt * t * r.cx + t * t * r.x2;
       s.y = omt * omt * r.y1 + 2 * omt * t * r.cy + t * t * r.y2;
 
-      // Tangent direction along quadratic Bezier
       const dx = 2 * omt * (r.cx - r.x1) + 2 * t * (r.x2 - r.cx);
       const dy = 2 * omt * (r.cy - r.y1) + 2 * t * (r.y2 - r.cy);
-      const movingRight = dx * s.dir >= 0;
-      const heading = Math.atan2(dy * s.dir, dx * s.dir);
-      s.angle = heading;
+      s.movingRight = dx * s.dir >= 0;
+      s.angle = Math.atan2(dy * s.dir, dx * s.dir);
+    }
+  }
+
+  /**
+   * Renders sailing vessels at their current simulated positions.
+   */
+  function drawShips(ctx, world, time) {
+    ctx.save();
+    for (const s of world.ships) {
+      const r = world.routes[s.routeIndex];
+      if (!r) continue;
+
+      const movingRight = s.movingRight !== undefined ? s.movingRight : true;
+      const heading = s.angle || 0;
 
       const bob = Math.sin(time * 2.2 + s.bobPhase) * 2.1;
       const tilt = Math.sin(time * 1.6 + s.bobPhase) * 0.06;
@@ -895,7 +907,8 @@
     drawWaveChevrons,
     drawSeaSerpent,
     drawLighthouseBeams,
-    updateAndDrawShips,
+    updateShips,
+    drawShips,
     drawWaxSeal,
     drawHoverRing,
     drawMeasureOverlay,
