@@ -10,7 +10,7 @@
   const GRID_STEP = 7;
   const GRID_W = Math.floor(WORLD_W / GRID_STEP) + 1;
   const GRID_H = Math.floor(WORLD_H / GRID_STEP) + 1;
-  const SEA_LEVEL = 0.52;
+  const SEA_LEVEL = 0.38;
 
   const ISLAND_NAMES = [
     'Bellows Isle', 'Insula Solis', 'Caput Ventorum', 'Albatross Key',
@@ -154,8 +154,8 @@
         const wx = gx * GRID_STEP;
 
         // Subtle domain warp for organic bays & headlands
-        const warpX = (fbm(wx * 0.0042, wy * 0.0042, seed + 11, 3) - 0.5) * 145;
-        const warpY = (fbm(wx * 0.0042 + 41, wy * 0.0042 - 19, seed + 29, 3) - 0.5) * 145;
+        const warpX = (fbm(wx * 0.0044, wy * 0.0044, seed + 11, 3) - 0.5) * 105;
+        const warpY = (fbm(wx * 0.0044 + 41, wy * 0.0044 - 19, seed + 29, 3) - 0.5) * 105;
         const px = wx + warpX;
         const py = wy + warpY;
 
@@ -165,23 +165,24 @@
           const nx = (px - b.x) / b.rx;
           const ny = (py - b.y) / b.ry;
           const dd = Math.sqrt(nx * nx + ny * ny);
-          const contrib = Math.max(0, 1 - dd) * b.amp;
-          mask = 1 - (1 - mask) * (1 - contrib * 0.92);
+          const falloff = dd >= 1 ? 0 : Math.pow(1 - dd * dd, 1.35);
+          const contrib = falloff * (b.amp + 0.16);
+          mask = 1 - (1 - mask) * (1 - clamp(contrib, 0, 0.96));
         }
 
-        const detail = fbm(wx * 0.0095, wy * 0.0095, seed + 101, 5, 0.54, 2.05);
+        const detail = fbm(wx * 0.0105, wy * 0.0105, seed + 101, 5, 0.54, 2.05);
         const fine = fbm(wx * 0.028, wy * 0.028, seed + 211, 2, 0.5, 2.0);
-        let elev = mask * 0.78 + (detail - 0.45) * 0.46 + (fine - 0.5) * 0.08;
+        let elev = mask * 0.92 + (detail - 0.46) * 0.42 + (fine - 0.5) * 0.07;
 
         // Carve out central compass rose basin gently so it sits in clear open sea
         const dRose = dist(wx, wy, roseX, roseY);
-        const roseClear = smoothstep(105, 195, dRose);
-        elev *= 0.35 + 0.65 * roseClear;
+        const roseClear = smoothstep(115, 210, dRose);
+        elev *= 0.25 + 0.75 * roseClear;
 
-        // Carve out cartouche area gently
-        const dCart = Math.hypot((wx - cartouche.x) / (cartouche.w * 0.62), (wy - cartouche.y) / (cartouche.h * 0.78));
-        if (dCart < 1.2) {
-          elev *= smoothstep(0.65, 1.2, dCart);
+        // Carve out cartouche area gently with generous water buffer
+        const dCart = Math.hypot((wx - cartouche.x) / (cartouche.w * 0.72), (wy - cartouche.y) / (cartouche.h * 0.96));
+        if (dCart < 1.35) {
+          elev *= smoothstep(0.75, 1.35, dCart);
         }
 
         // Taper strictly to open water at frame edges so coasts breathe nicely
@@ -328,20 +329,20 @@
       });
     }
 
-    // Place molehill mountains along higher inland elevations
+    // Place molehill mountains along higher inland ridges
     const mountains = [];
     for (let gy = 10; gy < GRID_H - 10; gy += 3) {
       for (let gx = 10; gx < GRID_W - 10; gx += 3) {
         const x = gx * GRID_STEP + (rand() - 0.5) * 14;
         const y = gy * GRID_STEP + (rand() - 0.5) * 14;
         const h = sampleHeight(x, y);
-        if (h > SEA_LEVEL + 0.14) {
-          const tooClose = mountains.some((m) => dist(m.x, m.y, x, y) < 22);
-          if (!tooClose && rand() < 0.72) {
+        if (h > SEA_LEVEL + 0.25) {
+          const tooClose = mountains.some((m) => dist(m.x, m.y, x, y) < 26);
+          if (!tooClose && rand() < 0.74) {
             mountains.push({
               x,
               y,
-              size: 11 + (h - (SEA_LEVEL + 0.14)) * 52 + rand() * 7,
+              size: 11 + (h - (SEA_LEVEL + 0.25)) * 46 + rand() * 7,
               shade: rand()
             });
           }
@@ -350,20 +351,20 @@
     }
     mountains.sort((a, b) => a.y - b.y);
 
-    // Place delicate ink pine/forest clusters on mid-elevation plains
+    // Place delicate ink pine/forest clusters on rolling coastal & mid-elevation plains
     const forests = [];
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 650 && forests.length < 48; i++) {
       const x = FRAME_MARGIN + 40 + rand() * (WORLD_W - 2 * FRAME_MARGIN - 80);
       const y = FRAME_MARGIN + 40 + rand() * (WORLD_H - 2 * FRAME_MARGIN - 80);
       const h = sampleHeight(x, y);
-      if (h > SEA_LEVEL + 0.045 && h < SEA_LEVEL + 0.15) {
-        const nearMtn = mountains.some((m) => dist(m.x, m.y, x, y) < 16);
-        const nearTree = forests.some((f) => dist(f.x, f.y, x, y) < 14);
-        if (!nearMtn && !nearTree && rand() < 0.55) {
+      if (h > SEA_LEVEL + 0.04 && h < SEA_LEVEL + 0.25) {
+        const nearMtn = mountains.some((m) => dist(m.x, m.y, x, y) < 19);
+        const nearTree = forests.some((f) => dist(f.x, f.y, x, y) < 18);
+        if (!nearMtn && !nearTree && rand() < 0.65) {
           forests.push({
             x,
             y,
-            scale: 0.75 + rand() * 0.5,
+            scale: 0.78 + rand() * 0.45,
             tufts: 2 + Math.floor(rand() * 3)
           });
         }

@@ -621,12 +621,6 @@
     resizeRaf = requestAnimationFrame(resize);
   });
 
-  // Collapse instruments drawer automatically on narrow phone screens
-  if (window.innerWidth < 680) {
-    toolbar.classList.add('is-collapsed');
-    toggleToolbar.setAttribute('aria-expanded', 'false');
-  }
-
   // Boot!
   resize();
   buildChart(1747);

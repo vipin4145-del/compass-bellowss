@@ -154,6 +154,10 @@ body {
   transition: transform 0.25s ease;
 }
 
+.toolbar.is-collapsed {
+  width: auto;
+}
+
 .toolbar.is-collapsed .chevron {
   transform: rotate(-90deg);
 }

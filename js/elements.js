@@ -314,11 +314,12 @@
     }
     ctx.restore();
 
-    // Small engraved caption
+    // Small engraved caption matching prevailing wind direction
+    const windLabel = bellows.dirX < 0 ? 'Eurus · East Bellows' : 'Zephyrus · West Bellows';
     ctx.font = 'italic 11.5px "IM Fell English", Georgia, serif';
     ctx.fillStyle = 'rgba(62, 42, 24, 0.78)';
     ctx.textAlign = 'center';
-    ctx.fillText('Eurus · Trade Bellows', 0, 44);
+    ctx.fillText(windLabel, 0, 44);
 
     ctx.restore();
   }
