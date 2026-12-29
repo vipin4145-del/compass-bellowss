@@ -275,11 +275,13 @@
 
     <div class="overlay" id="overlayWin" hidden role="dialog" aria-modal="true" aria-labelledby="winTitle">
       <div class="overlay-card">
-        <div class="overlay-kicker">Harbors Charted</div>
+        <div class="overlay-kicker" id="winKicker">Harbors Charted</div>
         <h2 class="overlay-title" id="winTitle">Victory!</h2>
         <p class="overlay-copy" id="winSummary">All beaconed ports reached with hull intact.</p>
+        <div class="results-box" id="winResults" aria-label="Voyage results"></div>
         <div class="overlay-actions">
-          <button type="button" class="btn btn-primary" id="btnWinReplay">Sail Again</button>
+          <button type="button" class="btn btn-primary" id="btnPlayLevel2" hidden>Play Level 2</button>
+          <button type="button" class="btn" id="btnWinReplay">Retry</button>
           <button type="button" class="btn" id="btnWinNewChart">New Chart</button>
           <button type="button" class="btn" id="btnWinMenu">Main Menu</button>
         </div>
@@ -291,8 +293,9 @@
         <div class="overlay-kicker">Voyage Lost</div>
         <h2 class="overlay-title" id="loseTitle">Shipwrecked</h2>
         <p class="overlay-copy" id="loseSummary">Your vessel was claimed by the shoals.</p>
+        <div class="results-box" id="loseResults" aria-label="Voyage results"></div>
         <div class="overlay-actions">
-          <button type="button" class="btn btn-primary" id="btnLoseRetry">Try Again</button>
+          <button type="button" class="btn btn-primary" id="btnLoseRetry">Retry</button>
           <button type="button" class="btn" id="btnLoseMenu">Main Menu</button>
         </div>
       </div>

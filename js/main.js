@@ -45,6 +45,10 @@
   const overlayLose = document.getElementById('overlayLose');
   const winSummary = document.getElementById('winSummary');
   const loseSummary = document.getElementById('loseSummary');
+  const winKicker = document.getElementById('winKicker');
+  const winResults = document.getElementById('winResults');
+  const loseResults = document.getElementById('loseResults');
+  const btnPlayLevel2 = document.getElementById('btnPlayLevel2');
   const btnPlay = document.getElementById('btnPlay');
   const btnInstructions = document.getElementById('btnInstructions');
   const btnInstPlay = document.getElementById('btnInstPlay');
@@ -115,18 +119,26 @@
     measure: null, // { x1, y1, x2, y2 }
     // Game loop & voyage state
     phase: 'menu', // 'menu' | 'instructions' | 'playing' | 'paused' | 'win' | 'lose'
+    level: 1,
+    level2Unlocked: (function () {
+      try { return localStorage.getItem('cb_level2_unlocked') === '1'; } catch (_e) { return false; }
+    })(),
+    bestScore: (function () {
+      try { return Number(localStorage.getItem('cb_best_score')) || 0; } catch (_e) { return 0; }
+    })(),
     keys: new Set(),
     voyage: {
       x: 0,
       y: 0,
       angle: 0,
       speed: 0,
-      hull: 3,
-      maxHull: 3,
+      hull: 5,
+      maxHull: 5,
       invuln: 0,
-      timeLeft: 90,
+      timeLeft: 150,
       portsVisited: 0,
-      portsTarget: 3,
+      portsTarget: 2,
+      score: 0,
       visitedIndices: new Set(),
       targetPortIndex: -1,
       compression: 0,      // 0..1 stored bellows compression while pressed
@@ -515,16 +527,49 @@
     state.voyage.targetPortIndex = bestIdx;
   }
 
-  function startVoyage() {
+  function computeVoyageScore() {
+    const v = state.voyage;
+    const portPts = v.portsVisited * 500;
+    const hullPts = v.hull * 150;
+    const timePts = Math.round(v.timeLeft * 5);
+    const stableBonus = v.hearths.every((h) => h.temp >= h.min && h.temp <= h.max) ? 200 : 0;
+    return portPts + hullPts + timePts + stableBonus;
+  }
+
+  function renderResultsBox(el, didWin) {
+    if (!el) return;
+    const v = state.voyage;
+    const total = computeVoyageScore();
+    v.score = total;
+    if (total > state.bestScore) {
+      state.bestScore = total;
+      try { localStorage.setItem('cb_best_score', String(total)); } catch (_e) {}
+    }
+    el.innerHTML =
+      `<span>Stage: <strong>Level ${state.level}</strong></span>` +
+      `<span>Score: <strong>${total}</strong></span>` +
+      `<span>Ports: <strong>${v.portsVisited}/${v.portsTarget}</strong></span>` +
+      `<span>Hull: <strong>${v.hull}/${v.maxHull}</strong></span>` +
+      `<span>Time Left: <strong>${formatClock(v.timeLeft)}</strong></span>` +
+      `<span>Best: <strong>${state.bestScore}</strong></span>` +
+      (didWin && state.level === 1 ? `<span>Reward: <strong>Level 2 Unlocked!</strong></span><span></span>` : '');
+  }
+
+  function startVoyage(levelOverride) {
+    if (typeof levelOverride === 'number') {
+      state.level = levelOverride;
+    }
     const w = state.world;
     const v = state.voyage;
+    const isLevel2 = state.level === 2;
     state.keys.clear();
-    v.hull = 5;
-    v.maxHull = 5;
+    v.hull = isLevel2 ? 4 : 5;
+    v.maxHull = v.hull;
     v.invuln = 0;
-    v.timeLeft = 150;
+    v.timeLeft = isLevel2 ? 110 : 150;
     v.portsVisited = 0;
-    v.portsTarget = Math.min(2, Math.max(1, w.ports.length));
+    v.portsTarget = Math.min(isLevel2 ? 3 : 2, Math.max(1, w.ports.length));
+    v.score = 0;
     v.visitedIndices.clear();
     v.speed = 0;
     v.compression = 0;
@@ -545,7 +590,8 @@
     resetView(true);
     setPhase('playing');
     const target = w.ports[v.targetPortIndex];
-    showToast(target ? `Calm Starter · Head to ${target.name}` : 'Calm Starter · Set sail!');
+    const prefix = isLevel2 ? 'Level 2 · Gale Strait' : 'Level 1 · Calm Starter';
+    showToast(target ? `${prefix} — Head to ${target.name}` : `${prefix} — Set sail!`);
   }
 
   function updateVoyage(dt) {
@@ -558,6 +604,7 @@
 
     if (v.timeLeft <= 0) {
       loseSummary.textContent = `The hourglass ran dry with ${v.portsVisited} of ${v.portsTarget} ports charted.`;
+      renderResultsBox(loseResults, false);
       setPhase('lose');
       return;
     }
@@ -652,6 +699,7 @@
         showToast(hitReef ? 'Struck a reef! Hull damaged' : 'Ran aground! Hull damaged');
         if (v.hull <= 0) {
           loseSummary.textContent = `Your vessel was claimed by the ${hitReef ? 'reefs' : 'shoals'} after ${v.portsVisited} port(s).`;
+          renderResultsBox(loseResults, false);
           setPhase('lose');
           return;
         }
@@ -669,7 +717,18 @@
         v.visitedIndices.add(v.targetPortIndex);
         v.portsVisited += 1;
         if (v.portsVisited >= v.portsTarget) {
+          if (state.level === 1 && !state.level2Unlocked) {
+            state.level2Unlocked = true;
+            try { localStorage.setItem('cb_level2_unlocked', '1'); } catch (_e) {}
+          }
+          if (btnPlayLevel2) {
+            btnPlayLevel2.hidden = !(state.level === 1 && state.level2Unlocked);
+          }
+          if (winKicker) {
+            winKicker.textContent = state.level === 1 ? 'Level 1 Complete · Level 2 Unlocked!' : 'Level 2 Mastered!';
+          }
           winSummary.textContent = `All ${v.portsTarget} ports charted with ${v.hull}/${v.maxHull} hull and ${formatClock(v.timeLeft)} remaining!`;
+          renderResultsBox(winResults, true);
           setPhase('win');
           return;
         }
@@ -1130,22 +1189,29 @@
   });
 
   // Overlay & HUD button wiring
-  btnPlay.addEventListener('click', startVoyage);
+  btnPlay.addEventListener('click', () => startVoyage(1));
   btnInstructions.addEventListener('click', () => setPhase('instructions'));
-  btnInstPlay.addEventListener('click', startVoyage);
+  btnInstPlay.addEventListener('click', () => startVoyage(1));
   btnInstBack.addEventListener('click', () => setPhase('menu'));
   btnHudPause.addEventListener('click', () => setPhase('paused'));
   btnResume.addEventListener('click', () => setPhase('playing'));
-  btnPauseRestart.addEventListener('click', startVoyage);
+  btnPauseRestart.addEventListener('click', () => startVoyage(state.level));
   btnPauseMenu.addEventListener('click', () => setPhase('menu'));
-  btnWinReplay.addEventListener('click', startVoyage);
+  if (btnPlayLevel2) {
+    btnPlayLevel2.addEventListener('click', () => {
+      const nextSeed = Math.floor(Math.random() * 900000) + 100;
+      buildChart(nextSeed);
+      startVoyage(2);
+    });
+  }
+  btnWinReplay.addEventListener('click', () => startVoyage(state.level));
   btnWinNewChart.addEventListener('click', () => {
     const nextSeed = Math.floor(Math.random() * 900000) + 100;
     buildChart(nextSeed);
-    startVoyage();
+    startVoyage(state.level);
   });
   btnWinMenu.addEventListener('click', () => setPhase('menu'));
-  btnLoseRetry.addEventListener('click', startVoyage);
+  btnLoseRetry.addEventListener('click', () => startVoyage(state.level));
   btnLoseMenu.addEventListener('click', () => setPhase('menu'));
 
   // Azimuth dial drag-to-aim

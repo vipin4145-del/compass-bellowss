@@ -1167,6 +1167,36 @@ body.is-lantern .thermal-alert.is-weak {
   background: rgba(186, 138, 48, 0.28);
 }
 
+/* ---------- Results Breakdown Box ---------- */
+.results-box {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 12px;
+  margin: 0 0 18px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  border: 1px solid rgba(91, 61, 23, 0.35);
+  background: rgba(255, 248, 230, 0.5);
+  font-size: 13px;
+  color: var(--ink-soft);
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.results-box strong {
+  color: var(--ink);
+}
+
+body.is-lantern .results-box {
+  background: rgba(255, 224, 160, 0.08);
+  border-color: rgba(210, 168, 92, 0.35);
+  color: #c6ab7e;
+}
+
+body.is-lantern .results-box strong {
+  color: #f6dcb0;
+}
+
 body.is-lantern .bellows-panel {
   background: linear-gradient(160deg, rgba(46, 33, 22, 0.94), rgba(29, 20, 13, 0.94));
   border-color: rgba(210, 168, 92, 0.55);
