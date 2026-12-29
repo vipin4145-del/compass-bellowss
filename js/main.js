@@ -491,13 +491,16 @@
     const w = state.world;
     const v = state.voyage;
     state.keys.clear();
-    v.hull = v.maxHull;
+    v.hull = 5;
+    v.maxHull = 5;
     v.invuln = 0;
-    v.timeLeft = 90;
+    v.timeLeft = 150;
     v.portsVisited = 0;
-    v.portsTarget = Math.min(3, Math.max(1, w.ports.length));
+    v.portsTarget = Math.min(2, Math.max(1, w.ports.length));
     v.visitedIndices.clear();
     v.speed = 0;
+    v.compression = 0;
+    v.airflow = 0;
 
     // Spawn at open water near the master compass rose
     v.x = w.rose.x;
@@ -508,7 +511,7 @@
     resetView(true);
     setPhase('playing');
     const target = w.ports[v.targetPortIndex];
-    showToast(target ? `Chart course for ${target.name}` : 'Set sail!');
+    showToast(target ? `Calm Starter · Head to ${target.name}` : 'Calm Starter · Set sail!');
   }
 
   function updateVoyage(dt) {
@@ -604,10 +607,10 @@
     const hitReef = w.reefs.some((r) => Math.hypot(nextX - r.x, nextY - r.y) < Math.min(r.rx, r.ry) * 0.72);
 
     if (hitLand || hitReef) {
-      v.speed = -v.speed * 0.55;
+      v.speed = -v.speed * 0.4;
       if (v.invuln <= 0) {
         v.hull -= 1;
-        v.invuln = 1.4;
+        v.invuln = 1.8;
         showToast(hitReef ? 'Struck a reef! Hull damaged' : 'Ran aground! Hull damaged');
         if (v.hull <= 0) {
           loseSummary.textContent = `Your vessel was claimed by the ${hitReef ? 'reefs' : 'shoals'} after ${v.portsVisited} port(s).`;
