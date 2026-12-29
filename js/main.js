@@ -69,6 +69,10 @@
   const compressionReadout = document.getElementById('compressionReadout');
   const forgeMeter = document.getElementById('forgeMeter');
   const forgeTempReadout = document.getElementById('forgeTempReadout');
+  const hearthEls = [0, 1, 2].map((i) => ({
+    card: document.querySelector(`.hearth-card[data-hearth="${i}"]`),
+    temp: document.getElementById(`hearthTemp${i}`)
+  }));
 
   // Application state
   const state = {
@@ -126,7 +130,12 @@
       forgeTemp: 22,       // °C forge brazier temperature
       ambientTemp: 22,     // °C ambient sea/room temperature
       thermalPhase: 0,     // ambient expansion/contraction cycle phase
-      expansion: 1         // current thermal scale factor
+      expansion: 1,        // current thermal scale factor
+      hearths: [
+        { name: 'Helm', temp: 22, min: 280, max: 680, airflowFactor: 0.95 },
+        { name: 'Sail', temp: 22, min: 360, max: 820, airflowFactor: 0.62 },
+        { name: 'Keel', temp: 22, min: 480, max: 980, airflowFactor: 0.38 }
+      ]
     },
     hoveredFeature: null,
     elapsed: 0,
@@ -378,6 +387,16 @@
     forgeMeter.style.setProperty('--heat', heatNorm.toFixed(3));
     forgeMeter.style.setProperty('--expansion', v.expansion.toFixed(3));
     forgeTempReadout.textContent = `${Math.round(v.forgeTemp)}°C`;
+
+    // Update linked hearths readings & operating status
+    for (let i = 0; i < v.hearths.length; i++) {
+      const h = v.hearths[i];
+      const el = hearthEls[i];
+      if (!el || !el.card || !el.temp) continue;
+      el.temp.textContent = `${Math.round(h.temp)}°C`;
+      el.card.classList.toggle('is-ready', h.temp >= h.min && h.temp <= h.max);
+      el.card.classList.toggle('is-hot', h.temp > h.max);
+    }
   }
 
   function updateHud() {
@@ -520,6 +539,18 @@
     v.thermalPhase += dt * (1.2 + heatNorm * 2.4);
     const breath = Math.sin(v.thermalPhase) * (0.04 + heatNorm * 0.14);
     v.expansion = 1 + heatNorm * 0.18 + breath;
+
+    // Linked hearths: direct airflow heating, ambient cooling, and neighbor conduction
+    const hs = v.hearths;
+    const conductK = 0.52;
+    const nextTemps = hs.map((h, i) => {
+      let t = h.temp + v.airflow * h.airflowFactor * 290 * dt;
+      t -= (h.temp - v.ambientTemp) * (0.19 + i * 0.02) * dt;
+      if (i > 0) t += (hs[i - 1].temp - h.temp) * conductK * dt;
+      if (i < hs.length - 1) t += (hs[i + 1].temp - h.temp) * conductK * dt;
+      return clamp(t, v.ambientTemp, maxForgeTemp);
+    });
+    for (let i = 0; i < hs.length; i++) hs[i].temp = nextTemps[i];
 
     const nextX = clamp(v.x + Math.cos(v.angle) * v.speed * dt, w.margin + 18, w.width - w.margin - 18);
     const nextY = clamp(v.y + Math.sin(v.angle) * v.speed * dt, w.margin + 18, w.height - w.margin - 18);
