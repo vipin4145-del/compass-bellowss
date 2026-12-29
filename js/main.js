@@ -116,8 +116,10 @@
       portsTarget: 3,
       visitedIndices: new Set(),
       targetPortIndex: -1,
-      compression: 0,      // 0..1 bellows compression feedback
+      compression: 0,      // 0..1 stored bellows compression while pressed
+      airflow: 0,          // 0..1 smoothed continuous airflow output on release
       isPumping: false,    // pointer hold on pump button
+      wasCompressing: false,
       gustFlash: 0         // brief visual puff burst on release
     },
     hoveredFeature: null,
@@ -361,9 +363,10 @@
     azimuthReadout.textContent = `${String(Math.round(deg)).padStart(3, '0')}° ${cardinal}`;
 
     const pct = Math.round(clamp(v.compression, 0, 1) * 100);
+    const outPct = Math.round(clamp(Math.max(v.compression, v.airflow), 0, 1) * 100);
     bellowsVisual.style.setProperty('--squeeze', clamp(v.compression, 0, 1).toFixed(3));
-    compressionFill.style.width = `${pct}%`;
-    compressionReadout.textContent = `${pct}%`;
+    compressionFill.style.width = `${outPct}%`;
+    compressionReadout.textContent = v.airflow > v.compression + 0.05 ? `${outPct}%~` : `${pct}%`;
   }
 
   function updateHud() {
@@ -462,24 +465,38 @@
     if (turnLeft) v.angle -= turnRate * dt;
     if (turnRight) v.angle += turnRate * dt;
 
-    const maxSpeed = 176;
+    const maxSpeed = 190;
     const compressing = thrust || v.isPumping;
     if (compressing) {
-      v.compression = Math.min(1, v.compression + dt * 1.45);
-      v.speed = Math.min(maxSpeed, v.speed + (195 + v.compression * 115) * dt);
+      // Smooth press-to-compress with slight resistance near full stroke
+      const chargeRate = 1.55 * (1 - v.compression * 0.28);
+      v.compression = Math.min(1, v.compression + chargeRate * dt);
+      // Gentle bleed airflow while building pressure
+      const targetFlow = v.compression * 0.42;
+      v.airflow += (targetFlow - v.airflow) * Math.min(1, dt * 6);
     } else if (brake) {
-      v.compression = Math.max(0, v.compression - dt * 2.4);
+      v.compression = Math.max(0, v.compression - dt * 2.6);
+      v.airflow = Math.max(0, v.airflow - dt * 3.0);
       v.speed = Math.max(-65, v.speed - 190 * dt);
     } else {
-      if (v.compression > 0.25) {
-        // Release puff gives a crisp wind gust burst along the azimuth needle
-        v.speed = Math.min(maxSpeed + 48, v.speed + v.compression * 55 * dt * 12);
-        v.gustFlash = Math.min(1, v.gustFlash + v.compression * 0.5);
+      // On release, transfer stored compression into smooth continuous airflow output
+      if (v.wasCompressing && v.compression > 0.08) {
+        v.airflow = Math.min(1, Math.max(v.airflow, v.compression));
+        v.gustFlash = Math.min(1, v.compression);
       }
-      v.compression = Math.max(0, v.compression - dt * 2.2);
-      v.speed *= Math.pow(0.28, dt);
+      v.compression = Math.max(0, v.compression - dt * 3.4);
+      // Smooth exponential airflow decay drives the flagship forward seamlessly
+      v.airflow *= Math.pow(0.22, dt);
+      if (v.airflow < 0.01) v.airflow = 0;
     }
-    if (v.gustFlash > 0) v.gustFlash = Math.max(0, v.gustFlash - dt * 2.8);
+    v.wasCompressing = compressing;
+
+    // Apply smooth airflow thrust along the azimuth needle heading
+    if (!brake) {
+      const targetSpeed = v.airflow * maxSpeed;
+      v.speed += (targetSpeed - v.speed) * Math.min(1, dt * 4.5);
+    }
+    if (v.gustFlash > 0) v.gustFlash = Math.max(0, v.gustFlash - dt * 2.2);
 
     const nextX = clamp(v.x + Math.cos(v.angle) * v.speed * dt, w.margin + 18, w.width - w.margin - 18);
     const nextY = clamp(v.y + Math.sin(v.angle) * v.speed * dt, w.margin + 18, w.height - w.margin - 18);
@@ -626,15 +643,17 @@
     ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // Visible bellows wind-puff arcs when compressing or releasing a gust
-    const puffStrength = Math.max(v.compression * 0.65, v.gustFlash);
-    if (puffStrength > 0.08) {
-      ctx.strokeStyle = `rgba(244, 224, 172, ${(puffStrength * 0.8).toFixed(2)})`;
+    // Visible bellows smooth airflow arcs behind the flagship
+    const puffStrength = Math.max(v.airflow, v.compression * 0.4, v.gustFlash * 0.7);
+    if (puffStrength > 0.06) {
+      ctx.strokeStyle = `rgba(244, 224, 172, ${(puffStrength * 0.85).toFixed(2)})`;
       ctx.lineWidth = 1.6;
-      for (let i = 0; i < 2; i++) {
-        const off = -22 - i * 9 - (1 - puffStrength) * 6;
+      const streamCount = v.airflow > 0.55 ? 3 : 2;
+      for (let i = 0; i < streamCount; i++) {
+        const wave = Math.sin(time * 9 + i * 1.7) * 3;
+        const off = -22 - i * 10 - (1 - puffStrength) * 6;
         ctx.beginPath();
-        ctx.arc(off, 0, 8 + i * 4, Math.PI * 0.68, Math.PI * 1.32);
+        ctx.arc(off, wave, 8 + i * 4.5, Math.PI * 0.68, Math.PI * 1.32);
         ctx.stroke();
       }
     }
