@@ -1443,7 +1443,7 @@
     } else if (key === 'escape') {
       if (state.phase === 'playing') setPhase('paused');
       else if (state.phase === 'paused') setPhase('playing');
-      else if (state.phase === 'instructions') setPhase('menu');
+      else if (state.phase === 'instructions' || state.phase === 'settings') setPhase('menu');
       else {
         setMeasureMode(false);
         state.measure = null;
