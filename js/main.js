@@ -32,6 +32,32 @@
   const tooltipMeta = document.getElementById('tooltipMeta');
   const toastEl = document.getElementById('toast');
 
+  // Game state overlays & HUD
+  const gameHud = document.getElementById('gameHud');
+  const hudPorts = document.getElementById('hudPorts');
+  const hudHull = document.getElementById('hudHull');
+  const hudTime = document.getElementById('hudTime');
+  const btnHudPause = document.getElementById('btnHudPause');
+  const overlayMenu = document.getElementById('overlayMenu');
+  const overlayInstructions = document.getElementById('overlayInstructions');
+  const overlayPause = document.getElementById('overlayPause');
+  const overlayWin = document.getElementById('overlayWin');
+  const overlayLose = document.getElementById('overlayLose');
+  const winSummary = document.getElementById('winSummary');
+  const loseSummary = document.getElementById('loseSummary');
+  const btnPlay = document.getElementById('btnPlay');
+  const btnInstructions = document.getElementById('btnInstructions');
+  const btnInstPlay = document.getElementById('btnInstPlay');
+  const btnInstBack = document.getElementById('btnInstBack');
+  const btnResume = document.getElementById('btnResume');
+  const btnPauseRestart = document.getElementById('btnPauseRestart');
+  const btnPauseMenu = document.getElementById('btnPauseMenu');
+  const btnWinReplay = document.getElementById('btnWinReplay');
+  const btnWinNewChart = document.getElementById('btnWinNewChart');
+  const btnWinMenu = document.getElementById('btnWinMenu');
+  const btnLoseRetry = document.getElementById('btnLoseRetry');
+  const btnLoseMenu = document.getElementById('btnLoseMenu');
+
   // Application state
   const state = {
     seed: 1747,
@@ -64,7 +90,23 @@
     isMeasuringDrag: false,
     lastPointer: null,
     measure: null, // { x1, y1, x2, y2 }
-    // Game loop state
+    // Game loop & voyage state
+    phase: 'menu', // 'menu' | 'instructions' | 'playing' | 'paused' | 'win' | 'lose'
+    keys: new Set(),
+    voyage: {
+      x: 0,
+      y: 0,
+      angle: 0,
+      speed: 0,
+      hull: 3,
+      maxHull: 3,
+      invuln: 0,
+      timeLeft: 90,
+      portsVisited: 0,
+      portsTarget: 3,
+      visitedIndices: new Set(),
+      targetPortIndex: -1
+    },
     hoveredFeature: null,
     elapsed: 0,
     toastTimer: null,
@@ -290,6 +332,263 @@
     showToast(active ? 'Oil lantern lit' : 'Daylight restored');
   }
 
+  function formatClock(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  }
+
+  function updateHud() {
+    const v = state.voyage;
+    hudPorts.textContent = `${v.portsVisited} / ${v.portsTarget}`;
+    hudHull.textContent = `${v.hull} / ${v.maxHull}`;
+    hudTime.textContent = formatClock(v.timeLeft);
+  }
+
+  function setPhase(nextPhase) {
+    state.phase = nextPhase;
+    overlayMenu.hidden = nextPhase !== 'menu';
+    overlayInstructions.hidden = nextPhase !== 'instructions';
+    overlayPause.hidden = nextPhase !== 'paused';
+    overlayWin.hidden = nextPhase !== 'win';
+    overlayLose.hidden = nextPhase !== 'lose';
+    gameHud.hidden = nextPhase !== 'playing' && nextPhase !== 'paused';
+
+    if (nextPhase === 'playing') {
+      gameLoop.resume();
+    } else if (nextPhase === 'paused') {
+      gameLoop.pause();
+    } else {
+      gameLoop.resume();
+    }
+    updateHud();
+  }
+
+  function pickNextTargetPort() {
+    const ports = state.world.ports;
+    if (!ports.length) {
+      state.voyage.targetPortIndex = -1;
+      return;
+    }
+    let bestIdx = -1;
+    let bestDist = -1;
+    for (let i = 0; i < ports.length; i++) {
+      if (state.voyage.visitedIndices.has(i)) continue;
+      const d = Math.hypot(ports[i].seaX - state.voyage.x, ports[i].seaY - state.voyage.y);
+      if (d > bestDist) {
+        bestDist = d;
+        bestIdx = i;
+      }
+    }
+    state.voyage.targetPortIndex = bestIdx;
+  }
+
+  function startVoyage() {
+    const w = state.world;
+    const v = state.voyage;
+    state.keys.clear();
+    v.hull = v.maxHull;
+    v.invuln = 0;
+    v.timeLeft = 90;
+    v.portsVisited = 0;
+    v.portsTarget = Math.min(3, Math.max(1, w.ports.length));
+    v.visitedIndices.clear();
+    v.speed = 0;
+
+    // Spawn at open water near the master compass rose
+    v.x = w.rose.x;
+    v.y = w.rose.y + 42;
+    v.angle = -Math.PI / 2;
+    pickNextTargetPort();
+
+    resetView(true);
+    setPhase('playing');
+    const target = w.ports[v.targetPortIndex];
+    showToast(target ? `Chart course for ${target.name}` : 'Set sail!');
+  }
+
+  function updateVoyage(dt) {
+    const w = state.world;
+    const v = state.voyage;
+    if (!w) return;
+
+    v.timeLeft = Math.max(0, v.timeLeft - dt);
+    if (v.invuln > 0) v.invuln = Math.max(0, v.invuln - dt);
+
+    if (v.timeLeft <= 0) {
+      loseSummary.textContent = `The hourglass ran dry with ${v.portsVisited} of ${v.portsTarget} ports charted.`;
+      setPhase('lose');
+      return;
+    }
+
+    // Steering & thrust (WASD / Arrow keys)
+    const turnLeft = state.keys.has('arrowleft') || state.keys.has('a');
+    const turnRight = state.keys.has('arrowright') || state.keys.has('d');
+    const thrust = state.keys.has('arrowup') || state.keys.has('w');
+    const brake = state.keys.has('arrowdown') || state.keys.has('s');
+
+    const turnRate = 2.65;
+    if (turnLeft) v.angle -= turnRate * dt;
+    if (turnRight) v.angle += turnRate * dt;
+
+    const maxSpeed = 168;
+    if (thrust) {
+      v.speed = Math.min(maxSpeed, v.speed + 220 * dt);
+    } else if (brake) {
+      v.speed = Math.max(-65, v.speed - 190 * dt);
+    } else {
+      v.speed *= Math.pow(0.28, dt);
+    }
+
+    const nextX = clamp(v.x + Math.cos(v.angle) * v.speed * dt, w.margin + 18, w.width - w.margin - 18);
+    const nextY = clamp(v.y + Math.sin(v.angle) * v.speed * dt, w.margin + 18, w.height - w.margin - 18);
+
+    // Check land or reef collision
+    const hitLand = w.sampleHeight(nextX, nextY) >= w.seaLevel - 0.008;
+    const hitReef = w.reefs.some((r) => Math.hypot(nextX - r.x, nextY - r.y) < Math.min(r.rx, r.ry) * 0.72);
+
+    if (hitLand || hitReef) {
+      v.speed = -v.speed * 0.55;
+      if (v.invuln <= 0) {
+        v.hull -= 1;
+        v.invuln = 1.4;
+        showToast(hitReef ? 'Struck a reef! Hull damaged' : 'Ran aground! Hull damaged');
+        if (v.hull <= 0) {
+          loseSummary.textContent = `Your vessel was claimed by the ${hitReef ? 'reefs' : 'shoals'} after ${v.portsVisited} port(s).`;
+          setPhase('lose');
+          return;
+        }
+      }
+    } else {
+      v.x = nextX;
+      v.y = nextY;
+    }
+
+    // Check target port arrival
+    if (v.targetPortIndex >= 0) {
+      const target = w.ports[v.targetPortIndex];
+      const d = Math.hypot(v.x - target.seaX, v.y - target.seaY);
+      if (d < 40) {
+        v.visitedIndices.add(v.targetPortIndex);
+        v.portsVisited += 1;
+        if (v.portsVisited >= v.portsTarget) {
+          winSummary.textContent = `All ${v.portsTarget} ports charted with ${v.hull}/${v.maxHull} hull and ${formatClock(v.timeLeft)} remaining!`;
+          setPhase('win');
+          return;
+        }
+        pickNextTargetPort();
+        const nextPort = w.ports[v.targetPortIndex];
+        showToast(`Reached ${target.name}! Next: ${nextPort.name}`);
+      }
+    }
+
+    updateHud();
+  }
+
+  function drawVoyage(ctx, time) {
+    if (state.phase !== 'playing' && state.phase !== 'paused') return;
+    const w = state.world;
+    const v = state.voyage;
+
+    // Pulsing golden beacon ring on the target port
+    if (v.targetPortIndex >= 0 && w.ports[v.targetPortIndex]) {
+      const tp = w.ports[v.targetPortIndex];
+      const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+      ctx.save();
+      ctx.translate(tp.seaX, tp.seaY);
+      ctx.strokeStyle = `rgba(215, 162, 52, ${(0.55 + pulse * 0.4).toFixed(2)})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18 + pulse * 10, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(255, 224, 130, 0.25)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Subtle crimson bearing arrow around the player ship pointing to target port
+      const angToTarget = Math.atan2(tp.seaY - v.y, tp.seaX - v.x);
+      ctx.save();
+      ctx.translate(v.x + Math.cos(angToTarget) * 32, v.y + Math.sin(angToTarget) * 32);
+      ctx.rotate(angToTarget);
+      ctx.fillStyle = '#9b3022';
+      ctx.strokeStyle = '#f8e6bd';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-5, -5.5);
+      ctx.lineTo(-2.5, 0);
+      ctx.lineTo(-5, 5.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Player flagship (blinks briefly while invulnerable after collision)
+    if (v.invuln > 0 && Math.floor(v.invuln * 10) % 2 === 0) return;
+
+    ctx.save();
+    ctx.translate(v.x, v.y);
+    ctx.rotate(v.angle);
+
+    // Subtle wake trail when sailing
+    if (Math.abs(v.speed) > 12) {
+      ctx.strokeStyle = 'rgba(248, 238, 214, 0.65)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-16, -5);
+      ctx.lineTo(-30, -10);
+      ctx.moveTo(-16, 5);
+      ctx.lineTo(-30, 10);
+      ctx.stroke();
+    }
+
+    // Gold halo
+    ctx.fillStyle = 'rgba(235, 192, 92, 0.28)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 19, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Flagship hull
+    ctx.fillStyle = '#9b3022';
+    ctx.strokeStyle = '#24140a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(16, 0);
+    ctx.lineTo(6, -8);
+    ctx.lineTo(-13, -7);
+    ctx.lineTo(-16, 0);
+    ctx.lineTo(-13, 7);
+    ctx.lineTo(6, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cream billowing main sail
+    ctx.fillStyle = '#f8ecd0';
+    ctx.strokeStyle = '#3b2615';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(2, -11);
+    ctx.quadraticCurveTo(9, 0, 2, 11);
+    ctx.quadraticCurveTo(-1, 0, 2, -11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Mast brass cap
+    ctx.fillStyle = '#d7b269';
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
   /**
    * Advances simulation state using clamped delta-time (in seconds).
    */
@@ -299,6 +598,10 @@
 
     if (state.showShips) {
       SC.elements.updateShips(state.world, dt);
+    }
+
+    if (state.phase === 'playing') {
+      updateVoyage(dt);
     }
 
     // Keep hovered ship tooltip locked to the moving vessel
@@ -426,6 +729,9 @@
 
     // Interactive Brass Dividers measurement overlay
     SC.elements.drawMeasureOverlay(ctx, state.measure, world);
+
+    // Active voyage flagship & target harbor beacon
+    drawVoyage(ctx, time);
 
     ctx.restore(); // end interior map clip
 
@@ -612,10 +918,36 @@
     }
   });
 
-  // Keyboard shortcuts
+  // Overlay & HUD button wiring
+  btnPlay.addEventListener('click', startVoyage);
+  btnInstructions.addEventListener('click', () => setPhase('instructions'));
+  btnInstPlay.addEventListener('click', startVoyage);
+  btnInstBack.addEventListener('click', () => setPhase('menu'));
+  btnHudPause.addEventListener('click', () => setPhase('paused'));
+  btnResume.addEventListener('click', () => setPhase('playing'));
+  btnPauseRestart.addEventListener('click', startVoyage);
+  btnPauseMenu.addEventListener('click', () => setPhase('menu'));
+  btnWinReplay.addEventListener('click', startVoyage);
+  btnWinNewChart.addEventListener('click', () => {
+    const nextSeed = Math.floor(Math.random() * 900000) + 100;
+    buildChart(nextSeed);
+    startVoyage();
+  });
+  btnWinMenu.addEventListener('click', () => setPhase('menu'));
+  btnLoseRetry.addEventListener('click', startVoyage);
+  btnLoseMenu.addEventListener('click', () => setPhase('menu'));
+
+  // Keyboard shortcuts & steering
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const key = e.key.toLowerCase();
+
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)) {
+      if (state.phase === 'playing') e.preventDefault();
+      state.keys.add(key);
+      return;
+    }
+
     if (key === 'r') resetView(false);
     else if (key === 'm') setMeasureMode(!state.measureMode);
     else if (key === 'l') setLanternMode(!state.lanternMode);
@@ -623,16 +955,40 @@
       const nextSeed = Math.floor(Math.random() * 900000) + 100;
       buildChart(nextSeed);
       showToast(`Charted "${state.world.chartTitle}"`);
+      if (state.phase === 'playing') startVoyage();
     } else if (key === '+' || key === '=') zoomAt(1.22);
     else if (key === '-' || key === '_') zoomAt(1 / 1.22);
-    else if (key === 'escape') {
-      setMeasureMode(false);
-      state.measure = null;
+    else if (key === 'p') {
+      if (state.phase === 'playing') setPhase('paused');
+      else if (state.phase === 'paused') setPhase('playing');
+    } else if (key === 'escape') {
+      if (state.phase === 'playing') setPhase('paused');
+      else if (state.phase === 'paused') setPhase('playing');
+      else if (state.phase === 'instructions') setPhase('menu');
+      else {
+        setMeasureMode(false);
+        state.measure = null;
+      }
+    } else if (key === 'enter' && state.phase === 'menu') {
+      startVoyage();
     } else if (e.code === 'Space') {
       e.preventDefault();
-      const paused = gameLoop.togglePause();
-      showToast(paused ? 'Chart animation paused' : 'Chart animation resumed');
+      if (state.phase === 'menu') {
+        startVoyage();
+      } else if (state.phase === 'playing') {
+        setPhase('paused');
+      } else if (state.phase === 'paused') {
+        setPhase('playing');
+      }
     }
+  });
+
+  window.addEventListener('keyup', (e) => {
+    state.keys.delete(e.key.toLowerCase());
+  });
+
+  window.addEventListener('blur', () => {
+    state.keys.clear();
   });
 
   // Responsive resize
@@ -651,4 +1007,5 @@
     maxDelta: 0.05
   });
   gameLoop.start();
+  setPhase('menu');
 })(window);

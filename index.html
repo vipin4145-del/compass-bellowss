@@ -126,6 +126,94 @@
 
     <!-- Brief toast notification -->
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!-- Active gameplay HUD -->
+    <div class="game-hud" id="gameHud" hidden aria-label="Voyage status">
+      <div class="hud-stat">
+        <span class="hud-label">Ports</span>
+        <span class="hud-value" id="hudPorts">0 / 3</span>
+      </div>
+      <div class="hud-sep" aria-hidden="true">·</div>
+      <div class="hud-stat">
+        <span class="hud-label">Hull</span>
+        <span class="hud-value" id="hudHull">3 / 3</span>
+      </div>
+      <div class="hud-sep" aria-hidden="true">·</div>
+      <div class="hud-stat">
+        <span class="hud-label">Time</span>
+        <span class="hud-value" id="hudTime">1:30</span>
+      </div>
+      <button type="button" class="btn hud-pause-btn" id="btnHudPause" title="Pause voyage (P / Esc)">Pause</button>
+    </div>
+
+    <!-- State Overlays: Menu / Instructions / Pause / Win / Lose -->
+    <div class="overlay" id="overlayMenu" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+      <div class="overlay-card">
+        <div class="overlay-kicker">Cartographer’s Voyage</div>
+        <h1 class="overlay-title" id="menuTitle">Compass Bellows</h1>
+        <p class="overlay-copy">
+          Chart your flagship across the windward archipelago. Reach every beaconed harbor before the hourglass empties, steering clear of rocks and reefs.
+        </p>
+        <div class="overlay-actions">
+          <button type="button" class="btn btn-primary" id="btnPlay">Set Sail</button>
+          <button type="button" class="btn" id="btnInstructions">Instructions</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlayInstructions" hidden role="dialog" aria-modal="true" aria-labelledby="instTitle">
+      <div class="overlay-card">
+        <div class="overlay-kicker">Captain’s Briefing</div>
+        <h2 class="overlay-title" id="instTitle">Instructions</h2>
+        <ul class="inst-list">
+          <li><strong>Steer:</strong> Use <code>W A S D</code> or <code>Arrow Keys</code> to sail and turn your flagship.</li>
+          <li><strong>Objective:</strong> Visit <strong>3 beaconed ports</strong> marked by the pulsing golden ring and compass arrow.</li>
+          <li><strong>Hazards:</strong> Avoid shorelines and reef rocks — each strike costs 1 hull integrity.</li>
+          <li><strong>Pause &amp; Tools:</strong> Press <code>P</code> or <code>Esc</code> to pause. Use the top-right <em>Instruments</em> menu anytime.</li>
+        </ul>
+        <div class="overlay-actions">
+          <button type="button" class="btn btn-primary" id="btnInstPlay">Set Sail</button>
+          <button type="button" class="btn" id="btnInstBack">Back to Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlayPause" hidden role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <div class="overlay-card compact-card">
+        <div class="overlay-kicker">Voyage Suspended</div>
+        <h2 class="overlay-title" id="pauseTitle">Paused</h2>
+        <div class="overlay-actions vertical">
+          <button type="button" class="btn btn-primary" id="btnResume">Resume Voyage</button>
+          <button type="button" class="btn" id="btnPauseRestart">Restart</button>
+          <button type="button" class="btn" id="btnPauseMenu">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlayWin" hidden role="dialog" aria-modal="true" aria-labelledby="winTitle">
+      <div class="overlay-card">
+        <div class="overlay-kicker">Harbors Charted</div>
+        <h2 class="overlay-title" id="winTitle">Victory!</h2>
+        <p class="overlay-copy" id="winSummary">All beaconed ports reached with hull intact.</p>
+        <div class="overlay-actions">
+          <button type="button" class="btn btn-primary" id="btnWinReplay">Sail Again</button>
+          <button type="button" class="btn" id="btnWinNewChart">New Chart</button>
+          <button type="button" class="btn" id="btnWinMenu">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay" id="overlayLose" hidden role="dialog" aria-modal="true" aria-labelledby="loseTitle">
+      <div class="overlay-card">
+        <div class="overlay-kicker">Voyage Lost</div>
+        <h2 class="overlay-title" id="loseTitle">Shipwrecked</h2>
+        <p class="overlay-copy" id="loseSummary">Your vessel was claimed by the shoals.</p>
+        <div class="overlay-actions">
+          <button type="button" class="btn btn-primary" id="btnLoseRetry">Try Again</button>
+          <button type="button" class="btn" id="btnLoseMenu">Main Menu</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="js/noise.js"></script>

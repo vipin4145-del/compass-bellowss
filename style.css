@@ -471,6 +471,201 @@ body.is-lantern .ledger-hint {
   border-left-color: rgba(210, 168, 92, 0.26);
 }
 
+/* ---------- Gameplay HUD ---------- */
+.game-hud {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, rgba(244, 232, 203, 0.94), rgba(219, 196, 152, 0.92));
+  border: 1px solid rgba(91, 61, 23, 0.68);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 247, 224, 0.45),
+    0 8px 20px var(--shadow);
+  z-index: 25;
+}
+
+.game-hud[hidden] {
+  display: none;
+}
+
+.hud-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+}
+
+.hud-label {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faded);
+}
+
+.hud-value {
+  font-family: 'IM Fell English', Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-sep {
+  color: var(--brass);
+  font-weight: 700;
+}
+
+.hud-pause-btn {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  margin-left: 2px;
+}
+
+/* ---------- State Overlays ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 12, 7, 0.42);
+  backdrop-filter: blur(2.5px);
+  z-index: 50;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay-card {
+  width: min(440px, 100%);
+  padding: 26px 28px 24px;
+  text-align: center;
+  background: linear-gradient(165deg, rgba(246, 235, 208, 0.97), rgba(221, 198, 152, 0.96));
+  border: 2px solid rgba(91, 61, 23, 0.8);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 228, 0.6),
+    inset 0 0 0 5px rgba(138, 92, 34, 0.12),
+    0 20px 48px rgba(10, 5, 2, 0.58);
+}
+
+.overlay-card.compact-card {
+  width: min(320px, 100%);
+}
+
+.overlay-kicker {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--vermilion);
+  margin-bottom: 6px;
+}
+
+.overlay-title {
+  margin: 0 0 10px;
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: clamp(22px, 4vw, 30px);
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.overlay-copy {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.inst-list {
+  margin: 0 0 20px;
+  padding-left: 18px;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+
+.inst-list li {
+  margin-bottom: 7px;
+}
+
+.inst-list code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  border: 1px solid rgba(91, 61, 23, 0.35);
+  background: rgba(255, 248, 230, 0.72);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.overlay-actions.vertical {
+  flex-direction: column;
+}
+
+.overlay-actions .btn {
+  min-width: 118px;
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #b64030, #8a281b);
+  border-color: #5c1910;
+  color: #f9efda;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 200, 0.3);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(180deg, #c64b3a, #9a2f20);
+  border-color: #46120b;
+  color: #fff6e6;
+}
+
+body.is-lantern .game-hud,
+body.is-lantern .overlay-card {
+  background: linear-gradient(160deg, rgba(46, 33, 22, 0.96), rgba(29, 20, 13, 0.96));
+  border-color: rgba(210, 168, 92, 0.55);
+}
+
+body.is-lantern .hud-value,
+body.is-lantern .overlay-title {
+  color: #f1dfba;
+}
+
+body.is-lantern .hud-label,
+body.is-lantern .overlay-copy,
+body.is-lantern .inst-list {
+  color: #c6ab7e;
+}
+
+body.is-lantern .inst-list code {
+  background: rgba(255, 224, 160, 0.1);
+  border-color: rgba(210, 168, 92, 0.35);
+  color: #fae8c2;
+}
+
 /* ---------- Responsive Tweaks ---------- */
 @media (max-width: 720px) {
   .plaque {
