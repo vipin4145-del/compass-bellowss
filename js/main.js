@@ -76,6 +76,9 @@
   const airflowStrengthEl = document.getElementById('airflowStrength');
   const cyclePhaseEl = document.getElementById('cyclePhase');
   const liveStatusEl = document.getElementById('liveStatus');
+  const tutorialCard = document.getElementById('tutorialCard');
+  const tutStepEl = document.getElementById('tutStep');
+  const tutDots = Array.from(document.querySelectorAll('.tut-dot'));
 
   // Application state
   const state = {

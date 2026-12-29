@@ -1045,6 +1045,72 @@ body.is-lantern .telemetry-item em {
   color: #f6dcb0;
 }
 
+/* ---------- Interactive Tutorial Coach ---------- */
+.tutorial-card {
+  position: fixed;
+  left: 14px;
+  bottom: 58px;
+  width: min(270px, calc(100vw - 28px));
+  padding: 8px 12px;
+  background: linear-gradient(160deg, rgba(244, 232, 203, 0.94), rgba(217, 193, 149, 0.92));
+  border: 1px solid rgba(91, 61, 23, 0.68);
+  border-radius: 5px;
+  box-shadow: 0 8px 20px var(--shadow);
+  z-index: 24;
+  pointer-events: none;
+}
+
+.tutorial-card[hidden] {
+  display: none;
+}
+
+.tutorial-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--vermilion);
+  margin-bottom: 2px;
+}
+
+.tutorial-step {
+  font-size: 12.5px;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.tutorial-progress {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.tut-dot {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(91, 61, 23, 0.25);
+  transition: background 0.2s ease;
+}
+
+.tut-dot.is-done {
+  background: #476d6a;
+}
+
+.tut-dot.is-current {
+  background: #9b3022;
+}
+
+body.is-lantern .tutorial-card {
+  background: linear-gradient(160deg, rgba(46, 33, 22, 0.94), rgba(29, 20, 13, 0.94));
+  border-color: rgba(210, 168, 92, 0.5);
+}
+
+body.is-lantern .tutorial-step {
+  color: #f1dfba;
+}
+
 body.is-lantern .bellows-panel {
   background: linear-gradient(160deg, rgba(46, 33, 22, 0.94), rgba(29, 20, 13, 0.94));
   border-color: rgba(210, 168, 92, 0.55);
