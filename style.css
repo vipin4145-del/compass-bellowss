@@ -1,0 +1,511 @@
+:root {
+  --ink: #2d1f14;
+  --ink-soft: #5c4530;
+  --ink-faded: #7a6249;
+  --parchment: #f0e2c2;
+  --parchment-deep: #dcc79c;
+  --brass: #a87b32;
+  --brass-light: #d7b269;
+  --brass-dark: #5b3d17;
+  --vermilion: #9b3022;
+  --verdigris: #476d6a;
+  --desk-dark: #1d140e;
+  --desk-mid: #332318;
+  --shadow: rgba(18, 11, 6, 0.42);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--desk-dark);
+  color: var(--ink);
+  font-family: 'IM Fell English', Georgia, 'Times New Roman', serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+.app-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+#chartCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#chartCanvas.is-panning {
+  cursor: grabbing;
+}
+
+#chartCanvas.is-measuring {
+  cursor: crosshair;
+}
+
+#chartCanvas.is-hovering {
+  cursor: pointer;
+}
+
+/* ---------- Plaque (top-left) ---------- */
+.plaque {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  padding: 8px 14px 7px;
+  background: linear-gradient(155deg, rgba(244, 232, 204, 0.92), rgba(220, 198, 155, 0.9));
+  border: 1px solid rgba(91, 61, 23, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 248, 228, 0.45),
+    0 6px 18px var(--shadow);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 10;
+  transition: background 0.35s ease, color 0.35s ease, border-color 0.35s ease;
+}
+
+.plaque-title {
+  font-family: 'Cinzel Decorative', 'Cinzel', Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+
+.plaque-sub {
+  font-family: 'IM Fell English SC', Georgia, serif;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* ---------- Collapsible Toolbar (top-right) ---------- */
+.toolbar {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  width: 214px;
+  max-width: calc(100vw - 28px);
+  background: linear-gradient(160deg, rgba(244, 232, 203, 0.94), rgba(217, 193, 149, 0.92));
+  border: 1px solid rgba(91, 61, 23, 0.68);
+  border-radius: 4px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 247, 225, 0.48),
+    0 10px 26px var(--shadow);
+  z-index: 20;
+  transition: background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.toolbar-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.toolbar-toggle:focus-visible,
+.btn:focus-visible,
+.toggle-chip input:focus-visible + span {
+  outline: 2px solid var(--vermilion);
+  outline-offset: 2px;
+}
+
+.brass-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%, #f5df9c, #9c6c27 72%, #523512);
+  border: 1px solid rgba(64, 42, 14, 0.7);
+  flex-shrink: 0;
+}
+
+.chevron {
+  margin-left: auto;
+  font-size: 12px;
+  transition: transform 0.25s ease;
+}
+
+.toolbar.is-collapsed .chevron {
+  transform: rotate(-90deg);
+}
+
+.toolbar-body {
+  padding: 2px 10px 10px;
+  border-top: 1px solid rgba(91, 61, 23, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolbar.is-collapsed .toolbar-body {
+  display: none;
+}
+
+.control-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.control-group.compact {
+  grid-template-columns: 32px 1fr 32px 32px;
+  align-items: center;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 8px;
+  background: linear-gradient(180deg, rgba(250, 240, 217, 0.9), rgba(214, 189, 143, 0.88));
+  border: 1px solid rgba(91, 61, 23, 0.56);
+  border-radius: 3px;
+  color: var(--ink);
+  font-family: 'IM Fell English SC', Georgia, serif;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.12s ease, color 0.18s ease;
+}
+
+.btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  flex-shrink: 0;
+}
+
+.btn:hover {
+  background: linear-gradient(180deg, rgba(255, 248, 230, 0.98), rgba(226, 202, 158, 0.95));
+  border-color: var(--brass-dark);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn.is-active {
+  background: linear-gradient(180deg, #b64030, #8a281b);
+  border-color: #5c1910;
+  color: #f9efda;
+  box-shadow: inset 0 1px 0 rgba(255, 224, 200, 0.28);
+}
+
+.icon-btn {
+  padding: 0;
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.zoom-readout {
+  text-align: center;
+  font-family: 'IM Fell English', Georgia, serif;
+  font-size: 12px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.divider-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(91, 61, 23, 0.38), transparent);
+}
+
+.toggles-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.toggle-chip {
+  position: relative;
+  display: flex;
+  cursor: pointer;
+}
+
+.toggle-chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toggle-chip span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 3px;
+  border: 1px dashed rgba(91, 61, 23, 0.48);
+  background: rgba(255, 248, 230, 0.32);
+  color: var(--ink-soft);
+  font-family: 'IM Fell English SC', Georgia, serif;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+
+.toggle-chip input:checked + span {
+  border-style: solid;
+  border-color: rgba(71, 109, 106, 0.78);
+  background: rgba(71, 109, 106, 0.18);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---------- Bottom Ledger ---------- */
+.ledger {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  max-width: calc(100vw - 28px);
+  padding: 6px 14px;
+  background: linear-gradient(180deg, rgba(244, 232, 203, 0.92), rgba(219, 196, 152, 0.9));
+  border: 1px solid rgba(91, 61, 23, 0.62);
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 247, 224, 0.42),
+    0 6px 18px var(--shadow);
+  pointer-events: none;
+  z-index: 10;
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.ledger-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.ledger-label {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-faded);
+}
+
+.ledger-value {
+  font-family: 'IM Fell English', Georgia, serif;
+  font-size: 13px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ledger-sep {
+  color: var(--brass);
+  font-weight: 700;
+}
+
+.ledger-hint {
+  font-style: italic;
+  font-size: 11px;
+  color: var(--ink-soft);
+  padding-left: 4px;
+  border-left: 1px solid rgba(91, 61, 23, 0.25);
+}
+
+/* ---------- Tooltip ---------- */
+.tooltip {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  max-width: 220px;
+  padding: 6px 10px;
+  background: rgba(247, 237, 212, 0.96);
+  border: 1px solid rgba(91, 61, 23, 0.72);
+  border-radius: 3px;
+  box-shadow: 0 6px 18px rgba(20, 12, 6, 0.38);
+  transform: translate(14px, -50%);
+}
+
+.tooltip-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tooltip-meta {
+  font-style: italic;
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-top: 1px;
+}
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed;
+  bottom: 64px;
+  left: 50%;
+  transform: translateX(-50%) translateY(8px);
+  padding: 6px 14px;
+  background: rgba(45, 31, 20, 0.92);
+  color: #f4e5c3;
+  border: 1px solid rgba(215, 178, 105, 0.6);
+  border-radius: 3px;
+  font-family: 'IM Fell English SC', Georgia, serif;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  z-index: 40;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ---------- Lantern Night Mode UI ---------- */
+body.is-lantern .plaque,
+body.is-lantern .toolbar,
+body.is-lantern .ledger,
+body.is-lantern .tooltip {
+  background: linear-gradient(160deg, rgba(46, 33, 22, 0.92), rgba(29, 20, 13, 0.92));
+  border-color: rgba(210, 168, 92, 0.45);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 214, 132, 0.1),
+    0 10px 26px rgba(0, 0, 0, 0.65);
+}
+
+body.is-lantern .plaque-title,
+body.is-lantern .toolbar-toggle,
+body.is-lantern .ledger-value,
+body.is-lantern .tooltip-title {
+  color: #f1dfba;
+}
+
+body.is-lantern .plaque-sub,
+body.is-lantern .ledger-label,
+body.is-lantern .ledger-hint,
+body.is-lantern .zoom-readout,
+body.is-lantern .tooltip-meta {
+  color: #c6ab7e;
+}
+
+body.is-lantern .toolbar-body {
+  border-top-color: rgba(210, 168, 92, 0.22);
+}
+
+body.is-lantern .btn {
+  background: linear-gradient(180deg, rgba(72, 52, 33, 0.92), rgba(45, 32, 20, 0.94));
+  border-color: rgba(210, 168, 92, 0.36);
+  color: #f0ddb8;
+}
+
+body.is-lantern .btn:hover {
+  background: linear-gradient(180deg, rgba(94, 68, 42, 0.95), rgba(58, 41, 26, 0.95));
+  border-color: rgba(226, 186, 108, 0.65);
+}
+
+body.is-lantern .btn.is-active {
+  background: linear-gradient(180deg, #c25634, #8b2e1b);
+  border-color: #e4a16e;
+  color: #fff3da;
+}
+
+body.is-lantern .toggle-chip span {
+  background: rgba(255, 224, 160, 0.05);
+  border-color: rgba(210, 168, 92, 0.34);
+  color: #c9b18a;
+}
+
+body.is-lantern .toggle-chip input:checked + span {
+  background: rgba(196, 146, 68, 0.26);
+  border-color: rgba(228, 182, 100, 0.72);
+  color: #fae8c2;
+}
+
+body.is-lantern .divider-rule {
+  background: linear-gradient(90deg, transparent, rgba(210, 168, 92, 0.32), transparent);
+}
+
+body.is-lantern .ledger-hint {
+  border-left-color: rgba(210, 168, 92, 0.26);
+}
+
+/* ---------- Responsive Tweaks ---------- */
+@media (max-width: 720px) {
+  .plaque {
+    top: 10px;
+    left: 10px;
+    padding: 6px 10px;
+  }
+
+  .plaque-title {
+    font-size: 13px;
+  }
+
+  .plaque-sub {
+    font-size: 10px;
+  }
+
+  .toolbar {
+    top: 10px;
+    right: 10px;
+    width: 196px;
+  }
+
+  .ledger {
+    bottom: 10px;
+    padding: 5px 10px;
+    gap: 4px 8px;
+  }
+
+  .ledger-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  .toolbar {
+    width: 168px;
+  }
+
+  .ledger-value {
+    font-size: 11.5px;
+  }
+}
