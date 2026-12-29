@@ -141,6 +141,7 @@
       score: 0,
       visitedIndices: new Set(),
       targetPortIndex: -1,
+      dualTargetIndex: -1, // secondary simultaneous beaconed port in Level 2
       compression: 0,      // 0..1 stored bellows compression while pressed
       airflow: 0,          // 0..1 smoothed continuous airflow output on release
       isPumping: false,    // pointer hold on pump button
@@ -510,21 +511,22 @@
 
   function pickNextTargetPort() {
     const ports = state.world.ports;
+    const v = state.voyage;
     if (!ports.length) {
-      state.voyage.targetPortIndex = -1;
+      v.targetPortIndex = -1;
+      v.dualTargetIndex = -1;
       return;
     }
-    let bestIdx = -1;
-    let bestDist = -1;
+    const candidates = [];
     for (let i = 0; i < ports.length; i++) {
-      if (state.voyage.visitedIndices.has(i)) continue;
-      const d = Math.hypot(ports[i].seaX - state.voyage.x, ports[i].seaY - state.voyage.y);
-      if (d > bestDist) {
-        bestDist = d;
-        bestIdx = i;
-      }
+      if (v.visitedIndices.has(i)) continue;
+      const d = Math.hypot(ports[i].seaX - v.x, ports[i].seaY - v.y);
+      candidates.push({ idx: i, dist: d });
     }
-    state.voyage.targetPortIndex = bestIdx;
+    candidates.sort((a, b) => b.dist - a.dist);
+    v.targetPortIndex = candidates.length > 0 ? candidates[0].idx : -1;
+    // Level 2 activates dual simultaneous targets across split lanes
+    v.dualTargetIndex = state.level === 2 && candidates.length > 1 ? candidates[1].idx : -1;
   }
 
   function computeVoyageScore() {
@@ -563,12 +565,12 @@
     const v = state.voyage;
     const isLevel2 = state.level === 2;
     state.keys.clear();
-    v.hull = isLevel2 ? 4 : 5;
+    v.hull = isLevel2 ? 3 : 5;
     v.maxHull = v.hull;
     v.invuln = 0;
-    v.timeLeft = isLevel2 ? 110 : 150;
+    v.timeLeft = isLevel2 ? 85 : 150;
     v.portsVisited = 0;
-    v.portsTarget = Math.min(isLevel2 ? 3 : 2, Math.max(1, w.ports.length));
+    v.portsTarget = Math.min(isLevel2 ? 4 : 2, Math.max(1, w.ports.length));
     v.score = 0;
     v.visitedIndices.clear();
     v.speed = 0;
@@ -709,12 +711,14 @@
       v.y = nextY;
     }
 
-    // Check target port arrival
-    if (v.targetPortIndex >= 0) {
-      const target = w.ports[v.targetPortIndex];
+    // Check arrival at primary or dual target port
+    const activeTargets = [v.targetPortIndex, v.dualTargetIndex].filter((idx) => idx >= 0 && !v.visitedIndices.has(idx));
+    for (const tIdx of activeTargets) {
+      const target = w.ports[tIdx];
+      if (!target) continue;
       const d = Math.hypot(v.x - target.seaX, v.y - target.seaY);
       if (d < 40) {
-        v.visitedIndices.add(v.targetPortIndex);
+        v.visitedIndices.add(tIdx);
         v.portsVisited += 1;
         if (v.portsVisited >= v.portsTarget) {
           if (state.level === 1 && !state.level2Unlocked) {
@@ -734,7 +738,8 @@
         }
         pickNextTargetPort();
         const nextPort = w.ports[v.targetPortIndex];
-        showToast(`Reached ${target.name}! Next: ${nextPort.name}`);
+        showToast(nextPort ? `Reached ${target.name}! Next: ${nextPort.name}` : `Reached ${target.name}!`);
+        break;
       }
     }
 
@@ -746,30 +751,51 @@
     const w = state.world;
     const v = state.voyage;
 
-    // Pulsing golden beacon ring on the target port
-    if (v.targetPortIndex >= 0 && w.ports[v.targetPortIndex]) {
-      const tp = w.ports[v.targetPortIndex];
-      const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+    // Render pulsing beacon rings & split-lane lines for primary (and dual Level 2) target ports
+    const beaconList = [
+      { idx: v.targetPortIndex, primary: true },
+      { idx: v.dualTargetIndex, primary: false }
+    ].filter((b) => b.idx >= 0 && w.ports[b.idx]);
+
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4.2);
+    for (const b of beaconList) {
+      const tp = w.ports[b.idx];
+
+      // Split shipping lane guide line from flagship toward each active target
+      if (state.level === 2) {
+        ctx.save();
+        ctx.strokeStyle = b.primary ? 'rgba(215, 162, 52, 0.42)' : 'rgba(71, 109, 106, 0.42)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(v.x, v.y);
+        ctx.lineTo(tp.seaX, tp.seaY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       ctx.save();
       ctx.translate(tp.seaX, tp.seaY);
-      ctx.strokeStyle = `rgba(215, 162, 52, ${(0.55 + pulse * 0.4).toFixed(2)})`;
+      ctx.strokeStyle = b.primary
+        ? `rgba(215, 162, 52, ${(0.55 + pulse * 0.4).toFixed(2)})`
+        : `rgba(71, 139, 134, ${(0.55 + pulse * 0.4).toFixed(2)})`;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, 0, 18 + pulse * 10, 0, Math.PI * 2);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(255, 224, 130, 0.25)';
+      ctx.fillStyle = b.primary ? 'rgba(255, 224, 130, 0.25)' : 'rgba(110, 198, 190, 0.22)';
       ctx.beginPath();
       ctx.arc(0, 0, 16, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Subtle crimson bearing arrow around the player ship pointing to target port
+      // Bearing arrow around the player ship pointing to this target port
       const angToTarget = Math.atan2(tp.seaY - v.y, tp.seaX - v.x);
       ctx.save();
       ctx.translate(v.x + Math.cos(angToTarget) * 32, v.y + Math.sin(angToTarget) * 32);
       ctx.rotate(angToTarget);
-      ctx.fillStyle = '#9b3022';
+      ctx.fillStyle = b.primary ? '#9b3022' : '#476d6a';
       ctx.strokeStyle = '#f8e6bd';
       ctx.lineWidth = 1.1;
       ctx.beginPath();
