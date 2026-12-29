@@ -76,6 +76,7 @@
   const airflowStrengthEl = document.getElementById('airflowStrength');
   const cyclePhaseEl = document.getElementById('cyclePhase');
   const liveStatusEl = document.getElementById('liveStatus');
+  const thermalAlertEl = document.getElementById('thermalAlert');
   const tutorialCard = document.getElementById('tutorialCard');
   const tutStepEl = document.getElementById('tutStep');
   const tutDots = Array.from(document.querySelectorAll('.tut-dot'));
@@ -439,6 +440,30 @@
       liveStatusEl.textContent = `Heating (${readyCount}/3)`;
     } else {
       liveStatusEl.textContent = `Cold (0/3)`;
+    }
+
+    // Overheating, cooling, weak-airflow warnings & stabilization feedback
+    if (thermalAlertEl) {
+      const nearOverheat = v.hearths.some((h) => (h.temp - h.min) / (h.max - h.min) > 0.86) || v.forgeTemp > 980;
+      const nearCooling = v.hearths.some((h) => (h.temp - h.min) / (h.max - h.min) < 0.14);
+      const weakAirflow = v.airflow < 0.16 && (v.isPumping || Math.abs(v.speed) > 15);
+      const stabilized = !nearOverheat && !nearCooling && readyCount === v.hearths.length;
+
+      thermalAlertEl.classList.remove('is-overheat', 'is-cooling', 'is-weak');
+      if (nearOverheat) {
+        thermalAlertEl.classList.add('is-overheat');
+        thermalAlertEl.textContent = '⚠ Overheating — ease airflow';
+      } else if (nearCooling) {
+        thermalAlertEl.classList.add('is-cooling');
+        thermalAlertEl.textContent = '❄ Cooling — pump bellows';
+      } else if (weakAirflow) {
+        thermalAlertEl.classList.add('is-weak');
+        thermalAlertEl.textContent = 'Weak airflow — build pressure';
+      } else if (stabilized) {
+        thermalAlertEl.textContent = '✓ Temperatures stabilized';
+      } else {
+        thermalAlertEl.textContent = 'Balancing hearths…';
+      }
     }
   }
 

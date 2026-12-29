@@ -1111,6 +1111,62 @@ body.is-lantern .tutorial-step {
   color: #f1dfba;
 }
 
+/* ---------- Thermal Warning & Stabilization Feedback ---------- */
+.thermal-alert {
+  width: 100%;
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: center;
+  border: 1px solid rgba(71, 109, 106, 0.55);
+  background: rgba(71, 109, 106, 0.16);
+  color: #2f5552;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.thermal-alert.is-overheat {
+  border-color: rgba(155, 48, 34, 0.9);
+  background: rgba(182, 64, 48, 0.22);
+  color: #7d1f14;
+}
+
+.thermal-alert.is-cooling {
+  border-color: rgba(58, 96, 128, 0.78);
+  background: rgba(72, 118, 152, 0.18);
+  color: #234763;
+}
+
+.thermal-alert.is-weak {
+  border-color: rgba(168, 123, 50, 0.85);
+  background: rgba(215, 178, 105, 0.25);
+  color: #6b4510;
+}
+
+body.is-lantern .thermal-alert {
+  color: #b7dbd7;
+  background: rgba(71, 109, 106, 0.24);
+}
+
+body.is-lantern .thermal-alert.is-overheat {
+  color: #ffb8a8;
+  background: rgba(182, 64, 48, 0.34);
+}
+
+body.is-lantern .thermal-alert.is-cooling {
+  color: #b8dcff;
+  background: rgba(72, 118, 152, 0.28);
+}
+
+body.is-lantern .thermal-alert.is-weak {
+  color: #f6dcb0;
+  background: rgba(186, 138, 48, 0.28);
+}
+
 body.is-lantern .bellows-panel {
   background: linear-gradient(160deg, rgba(46, 33, 22, 0.94), rgba(29, 20, 13, 0.94));
   border-color: rgba(210, 168, 92, 0.55);
