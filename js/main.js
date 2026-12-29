@@ -149,6 +149,9 @@
       wasCompressing: false,
       gustFlash: 0,        // brief visual puff burst on release
       unsafeTimer: 0,      // seconds spent continuously in unsafe hearth zone
+      survivalTime: 0,     // total elapsed seconds in current voyage
+      stableTime: 0,       // seconds with all hearths in safe sweet spot
+      adjustments: 0,      // successful bellows/needle adjustments
       forgeTemp: 22,       // °C forge brazier temperature
       ambientTemp: 22,     // °C ambient sea/room temperature
       thermalPhase: 0,     // ambient expansion/contraction cycle phase
@@ -556,12 +559,15 @@
       state.bestScore = total;
       try { localStorage.setItem('cb_best_score', String(total)); } catch (_e) {}
     }
+    const stablePct = v.survivalTime > 0 ? Math.round((v.stableTime / v.survivalTime) * 100) : 100;
     el.innerHTML =
       `<span>Stage: <strong>Level ${state.level}</strong></span>` +
       `<span>Score: <strong>${total}</strong></span>` +
+      `<span>Survival: <strong>${formatClock(v.survivalTime)}</strong></span>` +
+      `<span>Stability: <strong>${stablePct}%</strong></span>` +
+      `<span>Adjustments: <strong>${v.adjustments}</strong></span>` +
       `<span>Ports: <strong>${v.portsVisited}/${v.portsTarget}</strong></span>` +
       `<span>Hull: <strong>${v.hull}/${v.maxHull}</strong></span>` +
-      `<span>Time Left: <strong>${formatClock(v.timeLeft)}</strong></span>` +
       `<span>Best: <strong>${state.bestScore}</strong></span>` +
       (didWin && state.level === 1 ? `<span>Reward: <strong>Level 2 Unlocked!</strong></span><span></span>` : '');
   }
@@ -586,6 +592,9 @@
     v.compression = 0;
     v.airflow = 0;
     v.unsafeTimer = 0;
+    v.survivalTime = 0;
+    v.stableTime = 0;
+    v.adjustments = 0;
 
     // Seed linked hearths comfortably inside their safe operating target ranges
     for (const h of v.hearths) {
@@ -651,6 +660,7 @@
       if (v.wasCompressing && v.compression > 0.08) {
         v.airflow = Math.min(1, Math.max(v.airflow, v.compression));
         v.gustFlash = Math.min(1, v.compression);
+        v.adjustments += 1;
       }
       v.compression = Math.max(0, v.compression - dt * 3.4);
       // Smooth exponential airflow decay drives the flagship forward seamlessly
@@ -707,10 +717,14 @@
     for (let i = 0; i < hs.length; i++) hs[i].temp = nextTemps[i];
 
     // Fair time-based unsafe-temperature exposure check (with smooth recovery when stabilized)
+    v.survivalTime += dt;
     const anyUnsafe = hs.some((h) => {
       const r = (h.temp - h.min) / (h.max - h.min);
       return r < 0.14 || r > 0.86;
     });
+    if (!anyUnsafe) {
+      v.stableTime += dt;
+    }
     const maxUnsafeTime = state.level === 2 ? 6.0 : 9.0;
     if (anyUnsafe) {
       v.unsafeTimer += dt;
