@@ -797,6 +797,28 @@
         ctx.moveTo(v.x, v.y);
         ctx.lineTo(tp.seaX, tp.seaY);
         ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Mid-lane badge showing the linked hearth's live temperature demand
+        if (linkedHearth) {
+          const mx = (v.x + tp.seaX) * 0.5;
+          const my = (v.y + tp.seaY) * 0.5;
+          const statusTag = hRatio > 0.86 ? 'HOT' : hRatio < 0.14 ? 'COOL' : 'OK';
+          const demandLabel = `${linkedHearth.name} ${Math.round(linkedHearth.temp)}° (${linkedHearth.min}–${linkedHearth.max}°) · ${statusTag}`;
+          ctx.font = 'bold 10px Cinzel, serif';
+          const tw = ctx.measureText(demandLabel).width + 12;
+          ctx.fillStyle = 'rgba(244, 232, 203, 0.9)';
+          ctx.strokeStyle = laneColor;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(mx - tw * 0.5, my - 9, tw, 18, 4);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#2c1a0e';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(demandLabel, mx, my);
+        }
         ctx.restore();
       }
 
