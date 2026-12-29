@@ -73,6 +73,9 @@
     card: document.querySelector(`.hearth-card[data-hearth="${i}"]`),
     temp: document.getElementById(`hearthTemp${i}`)
   }));
+  const airflowStrengthEl = document.getElementById('airflowStrength');
+  const cyclePhaseEl = document.getElementById('cyclePhase');
+  const liveStatusEl = document.getElementById('liveStatus');
 
   // Application state
   const state = {
@@ -389,13 +392,37 @@
     forgeTempReadout.textContent = `${Math.round(v.forgeTemp)}°C`;
 
     // Update linked hearths readings & operating status
+    let readyCount = 0;
+    let hotCount = 0;
     for (let i = 0; i < v.hearths.length; i++) {
       const h = v.hearths[i];
       const el = hearthEls[i];
+      const isReady = h.temp >= h.min && h.temp <= h.max;
+      const isHot = h.temp > h.max;
+      if (isReady) readyCount++;
+      if (isHot) hotCount++;
       if (!el || !el.card || !el.temp) continue;
       el.temp.textContent = `${Math.round(h.temp)}°C`;
-      el.card.classList.toggle('is-ready', h.temp >= h.min && h.temp <= h.max);
-      el.card.classList.toggle('is-hot', h.temp > h.max);
+      el.card.classList.toggle('is-ready', isReady);
+      el.card.classList.toggle('is-hot', isHot);
+    }
+
+    // Live telemetry: airflow strength, cycle phase, and overall status
+    const flowPct = Math.round(clamp(v.airflow, 0, 1) * 100);
+    const flowLabel = flowPct >= 70 ? 'Gale' : flowPct >= 30 ? 'Breeze' : flowPct >= 8 ? 'Draft' : 'Calm';
+    airflowStrengthEl.textContent = `${flowLabel} · ${flowPct}%`;
+
+    const dBreath = Math.cos(v.thermalPhase);
+    cyclePhaseEl.textContent = Math.abs(dBreath) < 0.15 ? 'Steady' : dBreath > 0 ? 'Expanding' : 'Contracting';
+
+    if (hotCount > 0) {
+      liveStatusEl.textContent = `Overheat (${hotCount}/3)`;
+    } else if (readyCount === v.hearths.length) {
+      liveStatusEl.textContent = `Optimal (3/3)`;
+    } else if (readyCount > 0 || v.airflow > 0.1) {
+      liveStatusEl.textContent = `Heating (${readyCount}/3)`;
+    } else {
+      liveStatusEl.textContent = `Cold (0/3)`;
     }
   }
 

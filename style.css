@@ -1003,6 +1003,44 @@ body.is-lantern .hearth-req {
   color: #c6ab7e;
 }
 
+.telemetry-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(91, 61, 23, 0.25);
+  font-size: 9px;
+  color: var(--ink-soft);
+  width: 100%;
+}
+
+.telemetry-item {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry-item strong {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 8px;
+  color: var(--ink-faded);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.telemetry-item em {
+  font-style: normal;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+body.is-lantern .telemetry-item strong {
+  color: #c6ab7e;
+}
+
+body.is-lantern .telemetry-item em {
+  color: #f6dcb0;
+}
+
 body.is-lantern .bellows-panel {
   background: linear-gradient(160deg, rgba(46, 33, 22, 0.94), rgba(29, 20, 13, 0.94));
   border-color: rgba(210, 168, 92, 0.55);
