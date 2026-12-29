@@ -148,6 +148,7 @@
       isPumping: false,    // pointer hold on pump button
       wasCompressing: false,
       gustFlash: 0,        // brief visual puff burst on release
+      unsafeTimer: 0,      // seconds spent continuously in unsafe hearth zone
       forgeTemp: 22,       // °C forge brazier temperature
       ambientTemp: 22,     // °C ambient sea/room temperature
       thermalPhase: 0,     // ambient expansion/contraction cycle phase
@@ -468,12 +469,15 @@
       const stabilized = !nearOverheat && !nearCooling && readyCount === v.hearths.length;
 
       thermalAlertEl.classList.remove('is-overheat', 'is-cooling', 'is-weak');
+      const maxUnsafeTime = state.level === 2 ? 6.0 : 9.0;
+      const unsafeLeft = Math.max(0, Math.ceil(maxUnsafeTime - (v.unsafeTimer || 0)));
+      const countdown = v.unsafeTimer > 0.5 ? ` (${unsafeLeft}s)` : '';
       if (nearOverheat) {
         thermalAlertEl.classList.add('is-overheat');
-        thermalAlertEl.textContent = '⚠ Overheating — ease airflow';
+        thermalAlertEl.textContent = `⚠ Unsafe overheat${countdown} — ease airflow`;
       } else if (nearCooling) {
         thermalAlertEl.classList.add('is-cooling');
-        thermalAlertEl.textContent = '❄ Cooling — pump bellows';
+        thermalAlertEl.textContent = `❄ Unsafe cooling${countdown} — pump bellows`;
       } else if (weakAirflow) {
         thermalAlertEl.classList.add('is-weak');
         thermalAlertEl.textContent = 'Weak airflow — build pressure';
@@ -581,6 +585,7 @@
     v.speed = 0;
     v.compression = 0;
     v.airflow = 0;
+    v.unsafeTimer = 0;
 
     // Seed linked hearths comfortably inside their safe operating target ranges
     for (const h of v.hearths) {
@@ -700,6 +705,24 @@
       return clamp(t, h.min, h.max);
     });
     for (let i = 0; i < hs.length; i++) hs[i].temp = nextTemps[i];
+
+    // Fair time-based unsafe-temperature exposure check (with smooth recovery when stabilized)
+    const anyUnsafe = hs.some((h) => {
+      const r = (h.temp - h.min) / (h.max - h.min);
+      return r < 0.14 || r > 0.86;
+    });
+    const maxUnsafeTime = state.level === 2 ? 6.0 : 9.0;
+    if (anyUnsafe) {
+      v.unsafeTimer += dt;
+      if (v.unsafeTimer >= maxUnsafeTime) {
+        loseSummary.textContent = `A hearth stayed in the unsafe temperature zone for ${maxUnsafeTime}s.`;
+        renderResultsBox(loseResults, false);
+        setPhase('lose');
+        return;
+      }
+    } else {
+      v.unsafeTimer = Math.max(0, v.unsafeTimer - dt * 1.6);
+    }
 
     const nextX = clamp(v.x + Math.cos(v.angle) * v.speed * dt, w.margin + 18, w.width - w.margin - 18);
     const nextY = clamp(v.y + Math.sin(v.angle) * v.speed * dt, w.margin + 18, w.height - w.margin - 18);
