@@ -50,6 +50,7 @@
   const loseResults = document.getElementById('loseResults');
   const btnPlayLevel2 = document.getElementById('btnPlayLevel2');
   const btnPlay = document.getElementById('btnPlay');
+  const btnMenuLevel2 = document.getElementById('btnMenuLevel2');
   const btnInstructions = document.getElementById('btnInstructions');
   const btnInstPlay = document.getElementById('btnInstPlay');
   const btnInstBack = document.getElementById('btnInstBack');
@@ -1309,6 +1310,17 @@
 
   // Overlay & HUD button wiring
   btnPlay.addEventListener('click', () => startVoyage(1));
+  if (btnMenuLevel2) {
+    btnMenuLevel2.addEventListener('click', () => {
+      if (!state.level2Unlocked) {
+        showToast('Complete Level 1 to unlock Level 2');
+        return;
+      }
+      const nextSeed = Math.floor(Math.random() * 900000) + 100;
+      buildChart(nextSeed);
+      startVoyage(2);
+    });
+  }
   btnInstructions.addEventListener('click', () => setPhase('instructions'));
   btnInstPlay.addEventListener('click', () => startVoyage(1));
   btnInstBack.addEventListener('click', () => setPhase('menu'));
