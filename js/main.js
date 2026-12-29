@@ -135,9 +135,9 @@
       thermalPhase: 0,     // ambient expansion/contraction cycle phase
       expansion: 1,        // current thermal scale factor
       hearths: [
-        { name: 'Helm', temp: 22, min: 280, max: 680, airflowFactor: 0.95 },
-        { name: 'Sail', temp: 22, min: 360, max: 820, airflowFactor: 0.62 },
-        { name: 'Keel', temp: 22, min: 480, max: 980, airflowFactor: 0.38 }
+        { name: 'Helm', temp: 22, min: 280, max: 680, bearingDeg: 0, airflowFactor: 0.95 },
+        { name: 'Sail', temp: 22, min: 360, max: 820, bearingDeg: 120, airflowFactor: 0.85 },
+        { name: 'Keel', temp: 22, min: 480, max: 980, bearingDeg: 240, airflowFactor: 0.78 }
       ]
     },
     hoveredFeature: null,
@@ -391,9 +391,21 @@
     forgeMeter.style.setProperty('--expansion', v.expansion.toFixed(3));
     forgeTempReadout.textContent = `${Math.round(v.forgeTemp)}°C`;
 
-    // Update linked hearths readings & operating status
+    // Update linked hearths readings, needle aim highlight & operating status
+    const needleDeg = ((v.angle * 180) / Math.PI + 90 + 360) % 360;
     let readyCount = 0;
     let hotCount = 0;
+    let aimedIdx = 0;
+    let bestAlign = -1;
+    for (let i = 0; i < v.hearths.length; i++) {
+      const h = v.hearths[i];
+      const radDiff = ((needleDeg - h.bearingDeg) * Math.PI) / 180;
+      const align = (Math.cos(radDiff) + 1) * 0.5;
+      if (align > bestAlign) {
+        bestAlign = align;
+        aimedIdx = i;
+      }
+    }
     for (let i = 0; i < v.hearths.length; i++) {
       const h = v.hearths[i];
       const el = hearthEls[i];
@@ -405,6 +417,7 @@
       el.temp.textContent = `${Math.round(h.temp)}°C`;
       el.card.classList.toggle('is-ready', isReady);
       el.card.classList.toggle('is-hot', isHot);
+      el.card.classList.toggle('is-aimed', i === aimedIdx);
     }
 
     // Live telemetry: airflow strength, cycle phase, and overall status
@@ -567,11 +580,15 @@
     const breath = Math.sin(v.thermalPhase) * (0.04 + heatNorm * 0.14);
     v.expansion = 1 + heatNorm * 0.18 + breath;
 
-    // Linked hearths: direct airflow heating, ambient cooling, and neighbor conduction
+    // Linked hearths: directional needle alignment × bellows pressure, cooling, and neighbor conduction
     const hs = v.hearths;
-    const conductK = 0.52;
+    const needleDeg = ((v.angle * 180) / Math.PI + 90 + 360) % 360;
+    const conductK = 0.44;
     const nextTemps = hs.map((h, i) => {
-      let t = h.temp + v.airflow * h.airflowFactor * 290 * dt;
+      const radDiff = ((needleDeg - h.bearingDeg) * Math.PI) / 180;
+      const align = Math.max(0.12, Math.pow((Math.cos(radDiff) + 1) * 0.5, 1.35));
+      const directedFlow = v.airflow * align * h.airflowFactor;
+      let t = h.temp + directedFlow * 380 * dt;
       t -= (h.temp - v.ambientTemp) * (0.19 + i * 0.02) * dt;
       if (i > 0) t += (hs[i - 1].temp - h.temp) * conductK * dt;
       if (i < hs.length - 1) t += (hs[i + 1].temp - h.temp) * conductK * dt;

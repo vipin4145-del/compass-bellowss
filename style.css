@@ -960,6 +960,10 @@ body.is-lantern .forge-label {
   background: rgba(182, 64, 48, 0.2);
 }
 
+.hearth-card.is-aimed {
+  box-shadow: 0 0 0 1.5px rgba(215, 162, 52, 0.95);
+}
+
 .hearth-name {
   font-family: 'Cinzel', Georgia, serif;
   font-size: 7.5px;
