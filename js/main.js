@@ -616,24 +616,26 @@
       return;
     }
 
-    // Steering & thrust (WASD / Arrow keys)
+    // Steering & thrust (WASD / Arrow keys; hold Shift for fine precision)
+    const fineAim = state.keys.has('shift');
     const turnLeft = state.keys.has('arrowleft') || state.keys.has('a');
     const turnRight = state.keys.has('arrowright') || state.keys.has('d');
     const thrust = state.keys.has('arrowup') || state.keys.has('w');
     const brake = state.keys.has('arrowdown') || state.keys.has('s');
 
-    const turnRate = 2.65;
+    const turnRate = fineAim ? 1.12 : 2.65;
     if (turnLeft) v.angle -= turnRate * dt;
     if (turnRight) v.angle += turnRate * dt;
 
     const maxSpeed = 190;
     const compressing = thrust || v.isPumping;
     if (compressing) {
-      // Smooth press-to-compress with slight resistance near full stroke
-      const chargeRate = 1.55 * (1 - v.compression * 0.28);
+      // Smooth press-to-compress with precision slow-charge when Shift is held
+      const baseRate = fineAim ? 0.68 : 1.55;
+      const chargeRate = baseRate * (1 - v.compression * 0.28);
       v.compression = Math.min(1, v.compression + chargeRate * dt);
-      // Gentle bleed airflow while building pressure
-      const targetFlow = v.compression * 0.42;
+      // Gentle nonlinear bleed airflow for finer low-pressure temperature control
+      const targetFlow = Math.pow(v.compression, 1.15) * 0.44;
       v.airflow += (targetFlow - v.airflow) * Math.min(1, dt * 6);
     } else if (brake) {
       v.compression = Math.max(0, v.compression - dt * 2.6);
@@ -1296,8 +1298,8 @@
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
     const key = e.key.toLowerCase();
 
-    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(key)) {
-      if (state.phase === 'playing') e.preventDefault();
+    if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', 'shift'].includes(key)) {
+      if (state.phase === 'playing' && key !== 'shift') e.preventDefault();
       state.keys.add(key);
       return;
     }
