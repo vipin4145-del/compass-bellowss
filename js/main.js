@@ -67,6 +67,8 @@
   const bellowsVisual = document.getElementById('bellowsVisual');
   const compressionFill = document.getElementById('compressionFill');
   const compressionReadout = document.getElementById('compressionReadout');
+  const forgeMeter = document.getElementById('forgeMeter');
+  const forgeTempReadout = document.getElementById('forgeTempReadout');
 
   // Application state
   const state = {
@@ -120,7 +122,11 @@
       airflow: 0,          // 0..1 smoothed continuous airflow output on release
       isPumping: false,    // pointer hold on pump button
       wasCompressing: false,
-      gustFlash: 0         // brief visual puff burst on release
+      gustFlash: 0,        // brief visual puff burst on release
+      forgeTemp: 22,       // °C forge brazier temperature
+      ambientTemp: 22,     // °C ambient sea/room temperature
+      thermalPhase: 0,     // ambient expansion/contraction cycle phase
+      expansion: 1         // current thermal scale factor
     },
     hoveredFeature: null,
     elapsed: 0,
@@ -367,6 +373,11 @@
     bellowsVisual.style.setProperty('--squeeze', clamp(v.compression, 0, 1).toFixed(3));
     compressionFill.style.width = `${outPct}%`;
     compressionReadout.textContent = v.airflow > v.compression + 0.05 ? `${outPct}%~` : `${pct}%`;
+
+    const heatNorm = clamp((v.forgeTemp - v.ambientTemp) / 1180, 0, 1);
+    forgeMeter.style.setProperty('--heat', heatNorm.toFixed(3));
+    forgeMeter.style.setProperty('--expansion', v.expansion.toFixed(3));
+    forgeTempReadout.textContent = `${Math.round(v.forgeTemp)}°C`;
   }
 
   function updateHud() {
@@ -497,6 +508,18 @@
       v.speed += (targetSpeed - v.speed) * Math.min(1, dt * 4.5);
     }
     if (v.gustFlash > 0) v.gustFlash = Math.max(0, v.gustFlash - dt * 2.2);
+
+    // Simulate forge temperature from smooth airflow + ambient cooling
+    const maxForgeTemp = 1220;
+    const heatGain = v.airflow * 340 * dt;
+    const cooling = (v.forgeTemp - v.ambientTemp) * 0.24 * dt;
+    v.forgeTemp = clamp(v.forgeTemp + heatGain - cooling, v.ambientTemp, maxForgeTemp);
+
+    // Ambient expansion / contraction thermal breathing cycle
+    const heatNorm = clamp((v.forgeTemp - v.ambientTemp) / (maxForgeTemp - v.ambientTemp), 0, 1);
+    v.thermalPhase += dt * (1.2 + heatNorm * 2.4);
+    const breath = Math.sin(v.thermalPhase) * (0.04 + heatNorm * 0.14);
+    v.expansion = 1 + heatNorm * 0.18 + breath;
 
     const nextX = clamp(v.x + Math.cos(v.angle) * v.speed * dt, w.margin + 18, w.width - w.margin - 18);
     const nextY = clamp(v.y + Math.sin(v.angle) * v.speed * dt, w.margin + 18, w.height - w.margin - 18);
