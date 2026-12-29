@@ -735,6 +735,14 @@
       if (d < 40) {
         v.visitedIndices.add(tIdx);
         v.portsVisited += 1;
+        // Reward maintaining both linked hearths in their safe sweet spot during tighter timing
+        const bothStable = v.hearths.slice(0, 2).every((h) => {
+          const r = (h.temp - h.min) / (h.max - h.min);
+          return r >= 0.14 && r <= 0.86;
+        });
+        if (state.level === 2 && bothStable) {
+          v.timeLeft += 4;
+        }
         if (v.portsVisited >= v.portsTarget) {
           if (state.level === 1 && !state.level2Unlocked) {
             state.level2Unlocked = true;
