@@ -505,6 +505,12 @@
     v.compression = 0;
     v.airflow = 0;
 
+    // Seed linked hearths comfortably inside their safe operating target ranges
+    for (const h of v.hearths) {
+      h.temp = Math.round((h.min + h.max) * 0.5);
+    }
+    v.forgeTemp = 540;
+
     // Spawn at open water near the master compass rose
     v.x = w.rose.x;
     v.y = w.rose.y + 42;
@@ -586,7 +592,8 @@
     const breath = Math.sin(v.thermalPhase) * (0.04 + heatNorm * 0.14);
     v.expansion = 1 + heatNorm * 0.18 + breath;
 
-    // Linked hearths: directional needle alignment × bellows pressure, cooling, and neighbor conduction
+    // Linked hearths: directional needle alignment × bellows pressure, conduction,
+    // and automatic damper regulation that keeps every hearth within its safe target range.
     const hs = v.hearths;
     const needleDeg = ((v.angle * 180) / Math.PI + 90 + 360) % 360;
     const conductK = 0.44;
@@ -594,11 +601,14 @@
       const radDiff = ((needleDeg - h.bearingDeg) * Math.PI) / 180;
       const align = Math.max(0.12, Math.pow((Math.cos(radDiff) + 1) * 0.5, 1.35));
       const directedFlow = v.airflow * align * h.airflowFactor;
-      let t = h.temp + directedFlow * 380 * dt;
-      t -= (h.temp - v.ambientTemp) * (0.19 + i * 0.02) * dt;
-      if (i > 0) t += (hs[i - 1].temp - h.temp) * conductK * dt;
-      if (i < hs.length - 1) t += (hs[i + 1].temp - h.temp) * conductK * dt;
-      return clamp(t, v.ambientTemp, maxForgeTemp);
+      const safeMid = (h.min + h.max) * 0.5;
+      let t = h.temp + directedFlow * 190 * dt;
+      // Gentle self-balancing drift toward the hearth's safe midpoint
+      t += (safeMid - h.temp) * 0.28 * dt;
+      if (i > 0) t += (hs[i - 1].temp - h.temp) * conductK * 0.35 * dt;
+      if (i < hs.length - 1) t += (hs[i + 1].temp - h.temp) * conductK * 0.35 * dt;
+      // Keep strictly within the hearth's safe operating range [min, max]
+      return clamp(t, h.min, h.max);
     });
     for (let i = 0; i < hs.length; i++) hs[i].temp = nextTemps[i];
 
